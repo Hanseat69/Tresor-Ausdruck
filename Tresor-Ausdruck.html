@@ -2,13 +2,19 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<!-- Keine Netzwerkzugriffe erlaubt: Die Seite kann technisch nichts senden oder nachladen. -->
+<!-- Keine Netzwerkzugriffe erlaubt: Die Seite kann technisch nichts senden oder nachladen. / No network access: the page cannot load or send anything. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Tresor-Ausdruck</title>
 <!--
+  Tresor-Ausdruck – Papier-Sicherung für Bitwarden-/Vaultwarden-Exporte. MIT License, Copyright (c) 2026 Hanseat69.
+  https://github.com/Hanseat69/Tresor-Ausdruck
+
   Changelog
+  1.5.0 (06.12.2026) Zweisprachig Deutsch/Englisch mit automatischer Erkennung und Umschalter; alle Texte in einem
+                     Wörterbuch-Block (I18N), weitere Sprachen per Pull Request möglich. Neue Formate US Letter und
+                     Karteikarten 4×6″ und 3×5″, auch als Letter-Schneidebogen. Englische Stichwörter für Ordner-Symbole.
   1.4.0 (06.12.2026) Hilfe-Dialog; Erklärtexte aus der Oberfläche in die Hilfe verschoben.
   1.3.0 (06.12.2026) Kategorie-Symbole (Lucide 1.88.0, eingebettet): Siegel-Symbol je Kategorie, Symbole im
                      Inhaltsverzeichnis, auf jedem Eintrag und in der Auswahlliste; Ordner-Symbole werden aus dem
@@ -46,7 +52,7 @@
     --ink: #22385C;        /* Stichtiefdruck-Blau */
     --seal: #9E1B1B;       /* Siegelrot */
     --paper: #FFFFFF;
-    --desk: #E3E8E6;       /* Arbeitsfläche hinter dem Papier */
+    --desk: #E3E8E6;
     --panel: #EEF1EF;
     --line: #9FB0AB;
     --line-soft: #D3DCD9;
@@ -62,19 +68,100 @@
   body { margin: 0; font-family: var(--f-text); color: var(--text); font-size: 14px; line-height: 1.4;
          -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .hidden { display: none !important; }
 
   /* ============ Arbeitsoberfläche ============ */
   .app { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: 100vh; }
   .controls { background: var(--panel); border-right: 1px solid var(--line); padding: 0 0 28px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-  .brand { position: relative; padding: 20px 18px 16px 22px; background: var(--green); color: #fff; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .brand { position: relative; padding: 20px 18px 16px 22px; background: var(--green); color: #fff; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .brand::before { content: ""; position: absolute; inset: 0; background: var(--band-light) repeat-x center / auto 100%; opacity: .18; }
   .brand > * { position: relative; }
-  .brand h1 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 26px; letter-spacing: .01em; margin: 0; line-height: 1.1; }
+  .brand h1 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 25px; letter-spacing: .01em; margin: 0; line-height: 1.1; }
   .brand p { margin: 4px 0 0; font-family: var(--f-display); font-size: 12.5px; opacity: .75; }
+  .brand-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+  .langsw { display: inline-flex; border: 1.5px solid rgba(255,255,255,.75); border-radius: 999px; overflow: hidden; }
+  .langsw button { font: inherit; font-family: var(--f-display); font-size: 12.5px; font-weight: 600; color: #fff; background: transparent; border: none; padding: 5px 9px; cursor: pointer; opacity: .7; }
+  .langsw button[aria-pressed="true"] { background: #fff; color: var(--green); opacity: 1; }
+  .langsw button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
   .helpbtn { font: inherit; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; font-size: 14px; color: #fff; background: rgba(255,255,255,.08);
-             border: 1.5px solid rgba(255,255,255,.75); border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+             border: 1.5px solid rgba(255,255,255,.75); border-radius: 999px; padding: 4px 13px; cursor: pointer; }
   .helpbtn:hover { background: rgba(255,255,255,.2); }
   .helpbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  .step { padding: 18px 22px 4px; border-bottom: 1px solid var(--line-soft); }
+  .step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 17px; color: var(--green); }
+  .step h2 .n { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--green); display: grid; place-items: center; font-size: 13px; }
+  .step.locked { opacity: .4; pointer-events: none; }
+  .field { display: block; margin: 0 0 12px; }
+  .field > span { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  select, input[type=search] { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--text); }
+  input[type=checkbox], input[type=radio] { accent-color: var(--green); }
+  .check { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+
+  .drop { position: relative; display: block; border: 1.5px dashed var(--line); border-radius: 6px; padding: 18px 14px; text-align: center; background: #fff; cursor: pointer; margin-bottom: 12px; }
+  .drop strong { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; color: var(--ink); }
+  .drop small { color: var(--muted); }
+  .drop.over { border-color: var(--green); background: #F2F7F5; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 12px; background: #fff; }
+  .seg label { position: relative; text-align: center; padding: 7px 6px; cursor: pointer; font-size: 13px; }
+  .seg label + label { border-left: 1px solid var(--line); }
+  .seg input { position: absolute; opacity: 0; }
+  .seg label:has(input:checked) { background: var(--green); color: #fff; }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -3px; }
+  .seg label:has(input:disabled) { opacity: .4; cursor: default; }
+
+  /* Papierformate als maßstäbliche Blätter */
+  .papercap { font-family: var(--f-display); font-stretch: 87.5%; font-size: 12.5px; color: var(--muted); margin: 0 0 2px; }
+  .papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: end; margin-bottom: 10px; }
+  .papers label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; padding: 8px 4px 6px; border-radius: 4px; cursor: pointer; height: 92px; }
+  .papers input { position: absolute; opacity: 0; }
+  .papers .sheetico { background: #fff; border: 1px solid var(--line); box-shadow: 1px 1px 0 var(--line-soft); }
+  .papers .name { font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .papers label:has(input:checked) { background: #fff; outline: 1.5px solid var(--green); }
+  .papers label:has(input:checked) .sheetico { border-color: var(--green); background: #E7F0EC; }
+  .papers label:has(input:checked) .name { color: var(--green); font-weight: 600; }
+  .papers label:has(input:focus-visible) { outline: 2px solid var(--ink); }
+
+  .picklist { max-height: 250px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; margin: 8px 0 8px; }
+  .picklist label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 5px 9px; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+  .picklist label:hover { background: #F4F8F6; }
+  .picklist input { grid-row: span 2; margin-top: 3px; }
+  .picklist .nm { font-weight: 600; overflow-wrap: anywhere; display: flex; align-items: center; gap: 6px; }
+  .picklist .nm svg.ico { color: var(--green); }
+  .picklist .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; padding-left: 20px; }
+  .picklist .none { padding: 10px; color: var(--muted); font-size: 13px; }
+  .linkbtns { display: flex; gap: 14px; margin-bottom: 12px; }
+  .linkbtn { background: none; border: none; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font: inherit; font-size: 13px; }
+
+  details.icons { margin: 0 0 12px; }
+  details.icons summary { cursor: pointer; color: var(--ink); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+  .iconrows { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .iconrow { display: grid; grid-template-columns: 26px 1fr 150px; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line-soft); }
+  .iconrow:last-child { border-bottom: none; }
+  .iconrow .pv { color: var(--green); display: grid; place-items: center; }
+  .iconrow .pv svg.ico { width: 20px; height: 20px; }
+  .iconrow span { font-size: 13px; overflow-wrap: anywhere; }
+  .iconrow select { padding: 4px 6px; font-size: 12.5px; }
+
+  .btn { font: inherit; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 4px; border: 1px solid var(--green); cursor: pointer; }
+  .btn.primary { background: var(--green); color: #fff; width: 100%; }
+  .btn.primary:hover { background: #163C34; }
+  .btn.quiet { background: transparent; color: var(--seal); border-color: transparent; padding: 8px 0; font-size: 14px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+
+  .ok { color: var(--green); font-weight: 600; margin-bottom: 6px; }
+  .warnbox { border-left: 3px solid var(--warn); background: #FBF5E8; padding: 7px 10px; font-size: 12.5px; color: #5E3E00; margin: 0 0 12px; }
+  .warnbox ul { margin: 4px 0 0 16px; padding: 0; }
+
+  /* Fehlerleiste */
+  #errorbar { display: none; position: fixed; left: 50%; transform: translateX(-50%); top: 14px; z-index: 50; max-width: 620px; width: calc(100% - 28px);
+              background: #fff; border: 1px solid var(--seal); border-left: 5px solid var(--seal); border-radius: 4px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(30,40,40,.25); }
+  #errorbar.show { display: block; }
+  #errorbar .msg { font-weight: 600; color: var(--seal); margin-bottom: 8px; white-space: pre-wrap; }
+  #errorbar button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; margin-right: 6px; }
 
   /* Hilfe-Dialog */
   dialog#help { width: min(680px, calc(100% - 24px)); max-height: calc(100vh - 48px); padding: 0; border: none; border-radius: 6px;
@@ -96,70 +183,6 @@
   .helptable th { text-align: left; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--muted); border-bottom: 1.5px solid var(--green); padding: 4px 8px 4px 0; }
   .helptable td { border-bottom: 1px solid var(--line-soft); padding: 4px 8px 4px 0; }
   .help-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 12.5px; color: var(--muted); }
-
-  .step { padding: 18px 22px 4px; border-bottom: 1px solid var(--line-soft); }
-  .step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 17px; color: var(--green); }
-  .step h2 .n { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--green); display: grid; place-items: center; font-size: 13px; }
-  .step.locked { opacity: .4; pointer-events: none; }
-  .field { display: block; margin: 0 0 12px; }
-  .field > span { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-  select, input[type=search] { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--text); }
-  input[type=checkbox], input[type=radio] { accent-color: var(--green); }
-  .check { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
-
-  .drop { display: block; border: 1.5px dashed var(--line); border-radius: 6px; padding: 18px 14px; text-align: center; background: #fff; cursor: pointer; margin-bottom: 12px; }
-  .drop strong { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; color: var(--ink); }
-  .drop small { color: var(--muted); }
-  .drop.over { border-color: var(--green); background: #F2F7F5; }
-  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-  .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
-
-  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 12px; background: #fff; }
-  .seg label { position: relative; text-align: center; padding: 7px 6px; cursor: pointer; font-size: 13px; }
-  .seg label + label { border-left: 1px solid var(--line); }
-  .seg input { position: absolute; opacity: 0; }
-  .seg label:has(input:checked) { background: var(--green); color: #fff; }
-  .seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -3px; }
-  .seg label:has(input:disabled) { opacity: .4; cursor: default; }
-
-  /* Papierformate als maßstäbliche Blätter */
-  .papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: end; margin-bottom: 12px; }
-  .papers label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; padding: 8px 4px 6px; border-radius: 4px; cursor: pointer; height: 96px; }
-  .papers input { position: absolute; opacity: 0; }
-  .papers .sheetico { background: #fff; border: 1px solid var(--line); box-shadow: 1px 1px 0 var(--line-soft); }
-  .papers .name { font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); }
-  .papers label:has(input:checked) { background: #fff; outline: 1.5px solid var(--green); }
-  .papers label:has(input:checked) .sheetico { border-color: var(--green); background: #E7F0EC; }
-  .papers label:has(input:checked) .name { color: var(--green); font-weight: 600; }
-  .papers label:has(input:focus-visible) { outline: 2px solid var(--ink); }
-
-  .picklist { max-height: 250px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; margin: 8px 0 8px; }
-  .picklist label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 5px 9px; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
-  .picklist label:hover { background: #F4F8F6; }
-  .picklist input { grid-row: span 2; margin-top: 3px; }
-  .picklist .nm { font-weight: 600; overflow-wrap: anywhere; }
-  .picklist .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-  .linkbtns { display: flex; gap: 14px; margin-bottom: 12px; }
-  .linkbtn { background: none; border: none; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font: inherit; font-size: 13px; }
-
-  .btn { font: inherit; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 4px; border: 1px solid var(--green); cursor: pointer; }
-  .btn.primary { background: var(--green); color: #fff; width: 100%; }
-  .btn.primary:hover { background: #163C34; }
-  .btn.quiet { background: transparent; color: var(--seal); border-color: transparent; padding: 8px 0; font-size: 14px; }
-  .btn:disabled { opacity: .4; cursor: default; }
-
-  .note { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
-  .ok { color: var(--green); font-weight: 600; margin-bottom: 6px; }
-  .warnbox { border-left: 3px solid var(--warn); background: #FBF5E8; padding: 7px 10px; font-size: 12.5px; color: #5E3E00; margin: 0 0 12px; }
-  .warnbox ul { margin: 4px 0 0 16px; padding: 0; }
-  .hidden { display: none !important; }
-
-  /* Fehlerleiste */
-  #errorbar { display: none; position: fixed; left: 50%; transform: translateX(-50%); top: 14px; z-index: 50; max-width: 620px; width: calc(100% - 28px);
-              background: #fff; border: 1px solid var(--seal); border-left: 5px solid var(--seal); border-radius: 4px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(30,40,40,.25); }
-  #errorbar.show { display: block; }
-  #errorbar .msg { font-weight: 600; color: var(--seal); margin-bottom: 8px; white-space: pre-wrap; }
-  #errorbar button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; margin-right: 6px; }
 
   /* Vorschau: Papier auf der Arbeitsfläche */
   .stage { padding: 32px 24px 60px; overflow-x: auto; }
@@ -185,6 +208,7 @@
 
   .toc { margin: 0 0 6mm; padding: 0; list-style: none; columns: 2; column-gap: 10mm; }
   .toc li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+  .toc li svg.ico { color: var(--green); width: 1.05em; height: 1.05em; margin-right: 2px; }
   .toc a { color: inherit; text-decoration: none; }
   .toc .dots { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-3px); }
   .toc .cnt { font-family: var(--f-display); color: var(--muted); }
@@ -196,19 +220,28 @@
                 border-bottom: 1.5pt solid var(--green); box-shadow: 0 2px 0 -1px #fff, 0 3px 0 -1px var(--green);
                 break-after: avoid; page-break-after: avoid; }
   .group > h2 small { font-size: .62em; font-weight: 400; color: var(--muted); }
+  .group > h2 .ttl { display: flex; align-items: center; gap: 3mm; }
+  .seal { flex: none; width: 10.5mm; height: 10.5mm; border-radius: 50%; display: grid; place-items: center; color: var(--green);
+          border: 1.2pt solid var(--green); box-shadow: inset 0 0 0 1.4pt #fff, inset 0 0 0 1.9pt var(--green); background: #fff; }
+  .seal svg.ico { width: 5.2mm; height: 5.2mm; stroke-width: 1.6; }
 
   /* Zweispaltig als Raster: Spalten-Layout (columns) zerreißt Karten oder ignoriert Seitenumbrüche in Chromium */
   .entries { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; align-items: start; }
   .entries.single { display: block; }
   .entry { break-inside: avoid; page-break-inside: avoid; border: .75pt solid var(--line); border-radius: 3px; margin: 0 0 4mm; width: 100%; display: block; background: #fff; overflow: hidden; }
-  .entries.onepage .entry { display: block; break-after: page; page-break-after: always; break-inside: auto; }
+  .entries.onepage .entry { break-after: page; page-break-after: always; break-inside: auto; }
   .entries.onepage .entry:last-child { break-after: auto; page-break-after: auto; }
   .entry-band { height: 2.6mm; background: var(--band) repeat-x left center / auto 100%; border-bottom: .75pt solid var(--line); }
-  .entry header { padding: 5px 8px 5px; border-bottom: .5pt solid var(--line-soft); }
+  .entry header { padding: 5px 8px 5px; border-bottom: .5pt solid var(--line-soft); display: flex; gap: 7px; align-items: center; }
+  .entry .tico { flex: none; width: 2.1em; height: 2.1em; border-radius: 4px; display: grid; place-items: center; background: #E7F0EC; color: var(--green); border: .5pt solid #C5D6CF; }
+  .entry .tico svg.ico { width: 1.25em; height: 1.25em; }
+  .entry .htext { min-width: 0; }
   .entry .kind { font-family: var(--f-display); font-stretch: 87.5%; font-size: .8em; color: var(--green); }
   .entry h3 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 1.2em; line-height: 1.15; margin: 1px 0 0; overflow-wrap: anywhere; color: var(--ink); }
   .entry h3 .fav { color: #B8860B; font-size: .85em; margin-left: 4px; }
   .entry .body { padding: 4px 8px 6px; }
+
+  svg.ico { width: 1em; height: 1em; flex: none; stroke-width: 1.75; vertical-align: -0.14em; }
 
   table.kv { width: 100%; border-collapse: collapse; }
   table.kv th { text-align: left; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 400; color: var(--muted); width: 31%; vertical-align: top; padding: 2px 6px 2px 0; font-size: .88em; }
@@ -217,57 +250,32 @@
   table.kv tr.secret td { background: #F1F5F3; border-left: 2pt solid var(--green); padding: 3px 6px; }
   .mono { font-family: var(--f-mono); }
   .pw { font-family: var(--f-mono); font-weight: 700; font-size: 1.12em; letter-spacing: .07em; color: var(--text); }
-  .pw .d { color: var(--ink); }                      /* Ziffern */
-  .pw .s { color: var(--seal); }                     /* Sonderzeichen */
-  .pw .sp { color: var(--muted); font-weight: 400; } /* sichtbares Leerzeichen */
+  .pw .d { color: var(--ink); }
+  .pw .s { color: var(--seal); }
+  .pw .sp { color: var(--muted); font-weight: 400; }
   .pwlen { display: block; font-size: .78em; color: var(--muted); font-family: var(--f-text); font-weight: 400; letter-spacing: 0; }
   .hist div { margin-bottom: 1px; }
   .hist .when { color: var(--muted); font-size: .85em; margin-left: 6px; }
   pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
   pre.mono.small { font-family: var(--f-mono); font-size: .78em; }
   .entry-foot { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-top: .5pt solid var(--line-soft); font-size: .72em; color: var(--muted); }
+  .entry-foot .fld { display: inline-flex; align-items: center; gap: 3px; }
   .entry-foot .conf { color: var(--seal); font-weight: 600; }
   .doc-foot { margin-top: 6mm; padding-top: 2mm; border-top: .5pt solid var(--line); font-size: .8em; color: var(--muted); display: flex; justify-content: space-between; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85em; color: var(--muted); margin: -2mm 0 5mm; }
   .legend .pw { font-size: 1em; }
 
-  /* ===== Symbole ===== */
-  svg.ico { width: 1em; height: 1em; flex: none; stroke-width: 1.75; vertical-align: -0.14em; }
-  .seal { flex: none; width: 10.5mm; height: 10.5mm; border-radius: 50%; display: grid; place-items: center; color: var(--green);
-          border: 1.2pt solid var(--green); box-shadow: inset 0 0 0 1.4pt #fff, inset 0 0 0 1.9pt var(--green); background: #fff; }
-  .seal svg.ico { width: 5.2mm; height: 5.2mm; stroke-width: 1.6; }
-  .group > h2 .ttl { display: flex; align-items: center; gap: 3mm; }
-  .toc li svg.ico { color: var(--green); width: 1.05em; height: 1.05em; margin-right: 2px; }
-  .entry header { display: flex; gap: 7px; align-items: center; }
-  .entry .tico { flex: none; width: 2.1em; height: 2.1em; border-radius: 4px; display: grid; place-items: center; background: #E7F0EC; color: var(--green); border: .5pt solid #C5D6CF; }
-  .entry .tico svg.ico { width: 1.25em; height: 1.25em; }
-  .entry .htext { min-width: 0; }
-  .entry-foot .fld { display: inline-flex; align-items: center; gap: 3px; }
-  .picklist .nm { display: flex; align-items: center; gap: 6px; }
-  .picklist .nm svg.ico { color: var(--green); }
-  .picklist .sub { padding-left: 20px; }
-
-  details.icons { margin: 0 0 12px; }
-  details.icons summary { cursor: pointer; color: var(--ink); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
-  .iconrows { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
-  .iconrow { display: grid; grid-template-columns: 26px 1fr 150px; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line-soft); }
-  .iconrow:last-child { border-bottom: none; }
-  .iconrow .pv { color: var(--green); display: grid; place-items: center; }
-  .iconrow .pv svg.ico { width: 20px; height: 20px; }
-  .iconrow span { font-size: 13px; overflow-wrap: anywhere; }
-  .iconrow select { padding: 4px 6px; font-size: 12.5px; }
-
   /* Kleine Formate */
-  .fmt-A6 .pw, .fmt-A7 .pw { font-size: 1.25em; }
-  .fmt-A7 table.kv th { width: 29%; }
+  .size-s .pw, .size-xs .pw { font-size: 1.25em; }
+  .size-xs table.kv th { width: 29%; }
 
-  /* A4-Schneidebogen */
-  .sheet { width: 210mm; height: 297mm; display: grid; background: #fff; margin: 0 auto 14px; overflow: hidden; position: relative;
+  /* Schneidebogen (A4 oder US Letter) */
+  .sheet { display: grid; justify-content: center; align-content: center; background: #fff; margin: 0 auto 14px; overflow: hidden; position: relative;
            box-shadow: 0 1px 2px rgba(20,40,35,.18), 0 10px 30px rgba(20,40,35,.12); break-after: page; page-break-after: always; }
   .sheet:last-child { break-after: auto; page-break-after: auto; }
   .cell { position: relative; overflow: hidden; outline: .25mm dashed #7F928D; outline-offset: -.125mm; padding: 5mm; line-height: 1.3; }
   .cell::after { content: "✂"; position: absolute; top: -1.6mm; left: 3mm; font-size: 9pt; color: #7F928D; background: #fff; padding: 0 1mm; line-height: 1; }
-  .cell .entry { border: .75pt solid var(--line); margin: 0; display: block; }
+  .cell .entry { border: .75pt solid var(--line); margin: 0; }
   .cell.empty { outline-color: #E2E8E6; }
   .cell.empty::after { display: none; }
   .cell .overflow-mark { display: none; position: absolute; left: 5mm; right: 5mm; bottom: 5mm; background: var(--seal); color: #fff; font-weight: 700; font-size: 7pt; text-align: center; padding: 1mm; border-radius: 2px; }
@@ -286,8 +294,8 @@
     .app { display: block; }
     .stage { padding: 0; overflow: visible; }
     #output, #output.paper { width: auto !important; padding: 0 !important; margin: 0; box-shadow: none; font-size: 9pt; }
-    #output.fmt-A6 { font-size: 8.5pt; }
-    #output.fmt-A7 { font-size: 7.5pt; }
+    #output.size-s { font-size: 8.5pt; }
+    #output.size-xs { font-size: 7.5pt; }
     .sheet { margin: 0; box-shadow: none; }
     a { color: inherit; text-decoration: none; }
   }
@@ -297,105 +305,115 @@
 
 <div id="errorbar" class="no-print" role="alert">
   <div class="msg" id="errormsg"></div>
-  <button type="button" id="btnCopyErr">Details kopieren</button>
-  <button type="button" id="btnCloseErr">Schließen</button>
+  <button type="button" id="btnCopyErr" data-i18n="err.copy"></button>
+  <button type="button" id="btnCloseErr" data-i18n="err.close"></button>
 </div>
 
 <div class="app">
   <aside class="controls no-print">
     <div class="brand">
       <div>
-        <h1>Tresor-Ausdruck</h1>
-        <p>Version <span class="appver"></span></p>
+        <h1 data-i18n="app.title"></h1>
+        <p><span data-i18n="app.version"></span> <span class="appver"></span></p>
       </div>
-      <button type="button" class="helpbtn" id="btnHelp" aria-haspopup="dialog">Hilfe</button>
+      <div class="brand-actions">
+        <div class="langsw" id="langsw" role="group" data-i18n-aria="lang.label"></div>
+        <button type="button" class="helpbtn" id="btnHelp" aria-haspopup="dialog" data-i18n="help.button"></button>
+      </div>
     </div>
 
     <section class="step" id="stepLoad">
-      <h2><span class="n">1</span>Export laden</h2>
+      <h2><span class="n">1</span><span data-i18n="step1"></span></h2>
       <label class="drop" id="drop">
-        <strong>JSON-Datei hierher ziehen</strong>
-        <small>oder klicken, um sie auszuwählen</small>
+        <strong data-i18n="drop.title"></strong>
+        <small data-i18n="drop.sub"></small>
         <input type="file" id="file" accept=".json,application/json">
       </label>
       <div id="status"></div>
     </section>
 
     <section class="step locked" id="stepSelect">
-      <h2><span class="n">2</span>Einträge wählen</h2>
+      <h2><span class="n">2</span><span data-i18n="step2"></span></h2>
       <div class="seg">
-        <label><input type="radio" name="scope" value="all" checked>Alle</label>
-        <label><input type="radio" name="scope" value="selected">Ausgewählte (<span id="selCount">0</span>)</label>
+        <label><input type="radio" name="scope" value="all" checked><span data-i18n="scope.all"></span></label>
+        <label><input type="radio" name="scope" value="selected"><span data-i18n="scope.sel"></span> (<span id="selCount">0</span>)</label>
       </div>
       <div id="selectPanel" class="hidden">
-        <input type="search" id="search" placeholder="Name, Benutzer, Website, Ordner">
+        <input type="search" id="search" data-i18n-ph="search.ph">
         <div class="picklist" id="picklist"></div>
         <div class="linkbtns">
-          <button type="button" class="linkbtn" id="btnSelHits">Alle Treffer auswählen</button>
-          <button type="button" class="linkbtn" id="btnSelNone">Auswahl leeren</button>
+          <button type="button" class="linkbtn" id="btnSelHits" data-i18n="sel.hits"></button>
+          <button type="button" class="linkbtn" id="btnSelNone" data-i18n="sel.none"></button>
         </div>
       </div>
-      <label class="field"><span>Gruppieren nach</span>
+      <label class="field"><span data-i18n="group.label"></span>
         <select id="grouping">
-          <option value="folder">Ordner</option>
-          <option value="type">Eintragstyp</option>
+          <option value="folder" data-i18n="group.folder"></option>
+          <option value="type" data-i18n="group.type"></option>
         </select>
       </label>
       <details class="icons" id="iconPanel">
-        <summary>Symbole der Ordner anpassen</summary>
+        <summary data-i18n="icons.summary"></summary>
         <div class="iconrows" id="iconrows"></div>
       </details>
-      <label class="field"><span>Umfang</span>
+      <label class="field"><span data-i18n="detail.label"></span>
         <select id="detail">
-          <option value="full">Vollständig</option>
-          <option value="compact">Kompakt</option>
+          <option value="full" data-i18n="detail.full"></option>
+          <option value="compact" data-i18n="detail.compact"></option>
         </select>
       </label>
     </section>
 
     <section class="step locked" id="stepFormat">
-      <h2><span class="n">3</span>Format</h2>
-      <div class="papers" role="radiogroup" aria-label="Papierformat">
+      <h2><span class="n">3</span><span data-i18n="step3"></span></h2>
+      <div class="papercap" data-i18n="paper.iso"></div>
+      <div class="papers" role="radiogroup" aria-label="ISO">
         <label><input type="radio" name="paper" value="A4" checked><span class="sheetico" style="width:42px;height:59px"></span><span class="name">A4</span></label>
         <label><input type="radio" name="paper" value="A5"><span class="sheetico" style="width:30px;height:42px"></span><span class="name">A5</span></label>
         <label><input type="radio" name="paper" value="A6"><span class="sheetico" style="width:21px;height:30px"></span><span class="name">A6</span></label>
         <label><input type="radio" name="paper" value="A7"><span class="sheetico" style="width:15px;height:21px"></span><span class="name">A7</span></label>
       </div>
+      <div class="papercap" data-i18n="paper.us"></div>
+      <div class="papers" role="radiogroup" aria-label="US">
+        <label><input type="radio" name="paper" value="Letter"><span class="sheetico" style="width:43px;height:56px"></span><span class="name">Letter</span></label>
+        <label><input type="radio" name="paper" value="4x6"><span class="sheetico" style="width:20px;height:30px"></span><span class="name">4×6″</span></label>
+        <label><input type="radio" name="paper" value="3x5"><span class="sheetico" style="width:15px;height:25px"></span><span class="name">3×5″</span></label>
+      </div>
       <div class="seg">
-        <label><input type="radio" name="layout" value="direct" checked>Eigenes Papier</label>
-        <label><input type="radio" name="layout" value="sheet">A4-Schneidebogen</label>
+        <label><input type="radio" name="layout" value="direct" checked><span data-i18n="layout.direct"></span></label>
+        <label><input type="radio" name="layout" value="sheet"><span id="sheetLabel"></span></label>
       </div>
       <div class="seg" id="orientSeg">
-        <label><input type="radio" name="orient" value="portrait" checked>Hochformat</label>
-        <label><input type="radio" name="orient" value="landscape">Querformat</label>
+        <label><input type="radio" name="orient" value="portrait" checked><span data-i18n="orient.portrait"></span></label>
+        <label><input type="radio" name="orient" value="landscape"><span data-i18n="orient.landscape"></span></label>
       </div>
-      <label class="check" id="onePerPageRow"><input type="checkbox" id="onePerPage"> Jeder Eintrag auf eigener Seite</label>
+      <label class="check" id="onePerPageRow"><input type="checkbox" id="onePerPage"> <span data-i18n="onePerPage"></span></label>
       <div id="layoutwarn"></div>
     </section>
 
     <section class="step locked" id="stepPrint">
-      <h2><span class="n">4</span>Drucken</h2>
-      <button type="button" class="btn primary" id="btnPrint" disabled>Drucken</button>
-      <button type="button" class="btn quiet" id="btnClear">Daten aus der Seite entfernen</button>
+      <h2><span class="n">4</span><span data-i18n="step4"></span></h2>
+      <button type="button" class="btn primary" id="btnPrint" disabled data-i18n="print"></button>
+      <button type="button" class="btn quiet" id="btnClear" data-i18n="clear"></button>
     </section>
   </aside>
 
   <dialog id="help" class="no-print" aria-labelledby="helpTitle">
     <div class="help-head">
-      <h2 id="helpTitle">Hilfe</h2>
-      <button type="button" class="closebtn" id="btnHelpClose" aria-label="Hilfe schließen">Schließen</button>
+      <h2 id="helpTitle" data-i18n="help.title"></h2>
+      <button type="button" class="closebtn" id="btnHelpClose" data-i18n="help.close"></button>
     </div>
-    <div class="help-body">
+
+    <!-- Hilfe Deutsch -->
+    <div class="help-body" data-help="de">
       <h3>Wofür ist das Tool?</h3>
       <p>Es druckt deinen Bitwarden- oder Vaultwarden-Tresor als Papier-Sicherung aus: alles nach Kategorien geordnet oder einzelne Einträge als kleine Karte.</p>
-
       <h3>Export in Bitwarden erstellen</h3>
       <ol>
         <li>Im Web-Tresor oder in der Desktop-App „Werkzeuge“ bzw. „Datei“ öffnen und „Tresor exportieren“ wählen.</li>
         <li>Als Format „.json“ wählen. Verschlüsselte Exporte („.json (Encrypted)“) kann das Tool nicht lesen.</li>
         <li>Die Datei links in Schritt 1 hineinziehen.</li>
       </ol>
-
       <h3>Sicherheit</h3>
       <ul>
         <li>Das Tool läuft komplett in dieser Datei. Es lädt nichts nach und sendet nichts; Netzwerkzugriffe sind technisch gesperrt.</li>
@@ -404,51 +422,100 @@
         <li>Lösche die Exportdatei nach dem Drucken, auch aus Downloads und Papierkorb.</li>
         <li>Verwahre den Ausdruck wie Bargeld: im Tresor oder Bankschließfach. Alte Ausdrucke schreddern.</li>
       </ul>
-
       <h3>Einträge wählen</h3>
       <ul>
         <li><b>Alle</b> druckt den ganzen Tresor mit Inhaltsverzeichnis.</li>
         <li><b>Ausgewählte</b> öffnet eine Liste mit Suche. Kreuze die gewünschten Einträge an.</li>
         <li><b>Gruppieren nach</b> sortiert nach deinen Ordnern oder nach Eintragstyp.</li>
         <li><b>Umfang Kompakt</b> lässt Notizen, frühere Passwörter und Metadaten weg. Gut für kleine Karten.</li>
-        <li><b>Symbole der Ordner</b> werden aus dem Ordnernamen erkannt. Passt eines nicht, kannst du es ändern.</li>
+        <li><b>Symbole der Ordner</b> werden aus dem Ordnernamen erkannt (deutsch und englisch). Passt eines nicht, kannst du es ändern.</li>
       </ul>
-
       <h3>Formate</h3>
       <table class="helptable">
-        <thead><tr><th>Format</th><th>Eigenes Papier</th><th>A4-Schneidebogen</th></tr></thead>
+        <thead><tr><th>Format</th><th>Eigenes Papier</th><th>Schneidebogen</th></tr></thead>
         <tbody>
-          <tr><td>A4</td><td>normales Druckerpapier</td><td>nicht nötig</td></tr>
-          <tr><td>A5</td><td>A5-Papier im Druckdialog wählen</td><td>2 Karten pro Bogen</td></tr>
-          <tr><td>A6</td><td>A6-Papier oder Karteikarte</td><td>4 Karten pro Bogen</td></tr>
-          <tr><td>A7</td><td>A7-Papier, selten im Drucker</td><td>8 Karten pro Bogen</td></tr>
+          <tr><td>A4, Letter</td><td>normales Druckerpapier</td><td>nicht nötig</td></tr>
+          <tr><td>A5</td><td>A5-Papier im Druckdialog wählen</td><td>2 Karten pro A4-Bogen</td></tr>
+          <tr><td>A6</td><td>A6-Papier oder Karteikarte</td><td>4 Karten pro A4-Bogen</td></tr>
+          <tr><td>A7</td><td>A7-Papier, selten im Drucker</td><td>8 Karten pro A4-Bogen</td></tr>
+          <tr><td>4×6″</td><td>US-Karteikarte</td><td>2 Karten pro Letter-Bogen</td></tr>
+          <tr><td>3×5″</td><td>US-Karteikarte</td><td>4 Karten pro Letter-Bogen</td></tr>
         </tbody>
       </table>
-      <p>Zieht dein Drucker kein kleines Papier ein, nimm den <b>A4-Schneidebogen</b> und schneide entlang der gestrichelten Linien. Die äußeren Linien druckt nicht jeder Drucker bis zum Rand. Passt ein Eintrag nicht auf seine Karte, erscheint eine Warnung; dann hilft „Kompakt“ oder ein größeres Format.</p>
-
+      <p>Zieht dein Drucker kein kleines Papier ein, nimm den <b>Schneidebogen</b> und schneide entlang der gestrichelten Linien. Die äußeren Linien druckt nicht jeder Drucker bis zum Rand. Passt ein Eintrag nicht auf seine Karte, erscheint eine Warnung; dann hilft „Kompakt“ oder ein größeres Format.</p>
       <h3>Passwörter lesen</h3>
       <p><span class="pw"><span class="d">012</span></span> Ziffern sind blau, <span class="pw"><span class="s">#!%</span></span> Sonderzeichen rot, <span class="pw"><span class="sp">␣</span></span> steht für ein Leerzeichen. Unter jedem Passwort steht die Zeichenanzahl. Die Schrift unterscheidet 0 und O sowie l, 1 und I deutlich.</p>
-
       <h3>Einstellungen im Druckdialog</h3>
       <ul>
         <li>Skalierung <b>100 %</b>, nicht „An Seite anpassen“, sonst stimmen die Kartenmaße nicht.</li>
         <li><b>Kopf- und Fußzeilen</b> aus, sonst steht der Dateipfad auf jeder Seite.</li>
         <li>Unter „Weitere Einstellungen“ <b>Hintergrundgrafiken</b> an, damit Muster und Hinterlegungen mitgedruckt werden.</li>
-        <li>Bei A5 bis A7 auf eigenem Papier dieselbe Papiergröße wählen oder „Als PDF speichern“.</li>
+        <li>Bei kleinen Formaten auf eigenem Papier dieselbe Papiergröße wählen oder „Als PDF speichern“.</li>
       </ul>
-
       <h3>Was wird nicht gedruckt?</h3>
       <p>Private Schlüssel von Passkeys, weil man sie vom Papier nicht nutzen kann. Unbekannte Felder aus neueren Bitwarden-Versionen erscheinen als „Weitere Daten“, damit nichts verloren geht.</p>
-
       <p class="help-foot">Tresor-Ausdruck <span class="appver"></span>. Symbole: Lucide Icons (ISC-Lizenz). Nicht mit Bitwarden Inc. verbunden.</p>
+    </div>
+
+    <!-- Help English -->
+    <div class="help-body" data-help="en">
+      <h3>What is this tool for?</h3>
+      <p>It prints your Bitwarden or Vaultwarden vault as a paper backup: everything sorted by category, or single entries as small cards.</p>
+      <h3>Create the export in Bitwarden</h3>
+      <ol>
+        <li>In the web vault or desktop app, open “Tools” or “File” and choose “Export vault”.</li>
+        <li>Choose the “.json” format. Encrypted exports (“.json (Encrypted)”) cannot be read by this tool.</li>
+        <li>Drop the file into step 1 on the left.</li>
+      </ol>
+      <h3>Security</h3>
+      <ul>
+        <li>The tool runs entirely inside this file. It loads nothing and sends nothing; network access is technically blocked.</li>
+        <li>Your data stays in memory only. Closing the page or “Remove data from page” clears it.</li>
+        <li>Use the file locally from your computer, not from someone else’s website.</li>
+        <li>Delete the export file after printing, including from Downloads and the recycle bin.</li>
+        <li>Keep the printout like cash: in a safe or safe deposit box. Shred old printouts.</li>
+      </ul>
+      <h3>Choosing entries</h3>
+      <ul>
+        <li><b>All</b> prints the whole vault with a table of contents.</li>
+        <li><b>Selected</b> opens a searchable list. Tick the entries you want.</li>
+        <li><b>Group by</b> sorts by your folders or by entry type.</li>
+        <li><b>Detail: Compact</b> leaves out notes, previous passwords and metadata. Good for small cards.</li>
+        <li><b>Folder icons</b> are detected from the folder name (English and German). If one doesn’t fit, you can change it.</li>
+      </ul>
+      <h3>Formats</h3>
+      <table class="helptable">
+        <thead><tr><th>Format</th><th>Own paper</th><th>Cut sheet</th></tr></thead>
+        <tbody>
+          <tr><td>Letter, A4</td><td>regular printer paper</td><td>not needed</td></tr>
+          <tr><td>4×6″</td><td>index card</td><td>2 cards per Letter sheet</td></tr>
+          <tr><td>3×5″</td><td>index card</td><td>4 cards per Letter sheet</td></tr>
+          <tr><td>A5</td><td>choose A5 in the print dialog</td><td>2 cards per A4 sheet</td></tr>
+          <tr><td>A6</td><td>A6 paper</td><td>4 cards per A4 sheet</td></tr>
+          <tr><td>A7</td><td>A7 paper, rarely supported</td><td>8 cards per A4 sheet</td></tr>
+        </tbody>
+      </table>
+      <p>If your printer can’t feed small paper, use the <b>cut sheet</b> and cut along the dashed lines. Not every printer prints the outer lines all the way to the edge. If an entry doesn’t fit on its card, you’ll see a warning; switch to “Compact” or a larger format.</p>
+      <h3>Reading passwords</h3>
+      <p><span class="pw"><span class="d">012</span></span> digits are blue, <span class="pw"><span class="s">#!%</span></span> symbols are red, <span class="pw"><span class="sp">␣</span></span> marks a space. The character count is shown below each password. The typeface clearly distinguishes 0 from O and l from 1 and I.</p>
+      <h3>Print dialog settings</h3>
+      <ul>
+        <li>Scale <b>100%</b>, not “Fit to page”, otherwise card sizes will be off.</li>
+        <li>Turn <b>headers and footers</b> off, otherwise the file path appears on every page.</li>
+        <li>Under “More settings”, turn <b>background graphics</b> on so patterns and shading are printed.</li>
+        <li>For small formats on your own paper, choose the same paper size or “Save as PDF”.</li>
+      </ul>
+      <h3>What isn’t printed?</h3>
+      <p>Private keys of passkeys, because they can’t be used from paper. Unknown fields from newer Bitwarden versions appear as “Additional data”, so nothing is lost.</p>
+      <p class="help-foot">Tresor-Ausdruck <span class="appver"></span>. Icons: Lucide Icons (ISC license). Not affiliated with Bitwarden Inc.</p>
     </div>
   </dialog>
 
   <main class="stage">
     <div class="empty-stage no-print" id="emptyStage">
       <div class="rosette"></div>
-      <h2>Noch kein Export geladen</h2>
-      <p>Lade links deinen Bitwarden-Export. Hier erscheint dann die Vorschau, so wie sie aufs Papier kommt.</p>
+      <h2 data-i18n="empty.title"></h2>
+      <p data-i18n="empty.text"></p>
     </div>
     <div id="output"></div>
   </main>
@@ -458,25 +525,233 @@
 'use strict';
 
 /* ===== Version: einzige Quelle ===== */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
+
+/* =====================================================================================================
+   Texte / Translations
+   Neue Sprache hinzufügen: einen Block wie „en“ kopieren, Schlüssel übersetzen, in LANGS eintragen
+   und im HTML einen Hilfe-Block <div class="help-body" data-help="xx"> ergänzen.
+   To add a language: copy the "en" block, translate the values, add it to LANGS and add a help block
+   <div class="help-body" data-help="xx"> in the HTML.
+   ===================================================================================================== */
+const LANGS = [['de', 'DE', 'Deutsch'], ['en', 'EN', 'English']];
+
+const I18N = {
+  de: {
+    'locale': 'de-DE',
+    'app.title': 'Tresor-Ausdruck', 'app.version': 'Version',
+    'lang.label': 'Sprache',
+    'help.button': 'Hilfe', 'help.title': 'Hilfe', 'help.close': 'Schließen',
+    'step1': 'Export laden', 'step2': 'Einträge wählen', 'step3': 'Format', 'step4': 'Drucken',
+    'drop.title': 'JSON-Datei hierher ziehen', 'drop.sub': 'oder klicken, um sie auszuwählen',
+    'scope.all': 'Alle', 'scope.sel': 'Ausgewählte',
+    'search.ph': 'Name, Benutzer, Website, Ordner',
+    'sel.hits': 'Alle Treffer auswählen', 'sel.none': 'Auswahl leeren', 'sel.noHits': 'Keine Treffer. Anderen Suchbegriff versuchen.',
+    'sel.inFolder': '{type} in {folder}',
+    'group.label': 'Gruppieren nach', 'group.folder': 'Ordner', 'group.type': 'Eintragstyp',
+    'icons.summary': 'Symbole der Ordner anpassen', 'icons.for': 'Symbol für {name}',
+    'detail.label': 'Umfang', 'detail.full': 'Vollständig', 'detail.compact': 'Kompakt',
+    'paper.iso': 'DIN / ISO', 'paper.us': 'US',
+    'layout.direct': 'Eigenes Papier', 'layout.sheet': '{base}-Schneidebogen',
+    'orient.portrait': 'Hochformat', 'orient.landscape': 'Querformat',
+    'onePerPage': 'Jeder Eintrag auf eigener Seite',
+    'print': 'Drucken', 'clear': 'Daten aus der Seite entfernen',
+    'empty.title': 'Noch kein Export geladen',
+    'empty.text': 'Lade links deinen Bitwarden-Export. Hier erscheint dann die Vorschau, so wie sie aufs Papier kommt.',
+    'empty.selTitle': 'Noch nichts ausgewählt',
+    'empty.selText': 'Kreuze links in der Liste die Einträge an, die du drucken möchtest.',
+    'err.copy': 'Details kopieren', 'err.close': 'Schließen',
+    'err.unexpected': 'Unerwarteter Fehler: {msg}',
+    'err.render': 'Fehler beim Aufbereiten: {msg}',
+    'err.process': 'Die Datei konnte nicht verarbeitet werden: {msg}',
+    'err.notJson': 'Die Datei ist keine gültige JSON-Datei.',
+    'err.notObject': 'Unerwarteter Aufbau: Das ist kein Bitwarden-Export (kein JSON-Objekt).',
+    'err.encrypted': 'Das ist ein verschlüsselter Export. Diese Seite kann ihn nicht lesen.\nBitte in Bitwarden unter „Tresor exportieren“ das Format „.json“ wählen (nicht „.json (Encrypted)“).',
+    'err.noItems': 'Unerwarteter Aufbau: Die Liste „items“ fehlt. Ist das wirklich ein Bitwarden-JSON-Export?',
+    'err.tooBig': 'Die Datei ist größer als 50 MB. Das ist für einen Tresor-Export unplausibel.',
+    'st.loaded': '{n} Einträge und {f} Ordner geladen.', 'st.hints': 'Hinweise zum Export:',
+    'w.foldersNoList': '„folders“ ist keine Liste und wurde ignoriert.',
+    'w.folderNoId': 'Ordner Nr. {n} hat keine gültige ID und wurde ignoriert.',
+    'w.itemNotObject': 'Eintrag Nr. {n} ist kein Objekt und wurde übersprungen.',
+    'w.unknownType': '„{name}“ hat einen unbekannten Typ ({type}) und wird mit Rohdaten gedruckt.',
+    'w.noName': 'Eintrag Nr. {n} hat keinen Namen.',
+    'w.unknownFolder': '„{name}“ verweist auf einen unbekannten Ordner und steht unter „Unbekannter Ordner“.',
+    'w.empty': 'Der Export enthält keine Einträge.',
+    'w.cut1': '1 Eintrag passt nicht auf die {fmt}-Karte und würde abgeschnitten:',
+    'w.cutN': '{n} Einträge passen nicht auf die {fmt}-Karte und würden abgeschnitten:',
+    'w.cutFix': 'Abhilfe: Umfang „Kompakt“ oder ein größeres Format wählen.',
+    'overflow': 'Gekürzt: größeres Format oder „Kompakt“ wählen',
+    'folder.none': 'Ohne Ordner', 'folder.unknown': 'Unbekannter Ordner', 'folder.noName': '(Ordner ohne Namen)',
+    'noName': '(ohne Namen)', 'field.noName': '(Feld ohne Namen)',
+    'type.1': 'Anmeldung', 'type.2': 'Sichere Notiz', 'type.3': 'Karte', 'type.4': 'Identität', 'type.5': 'SSH-Schlüssel', 'type.x': 'Typ {t}',
+    'tgroup.1': 'Anmeldungen', 'tgroup.2': 'Sichere Notizen', 'tgroup.3': 'Zahlungskarten', 'tgroup.4': 'Identitäten', 'tgroup.5': 'SSH-Schlüssel', 'tgroup.x': 'Unbekannter Typ ({t})',
+    'l.username': 'Benutzername', 'l.password': 'Passwort', 'l.totp': 'TOTP-Schlüssel', 'l.website': 'Website', 'l.websiteN': 'Website {n}',
+    'l.match': 'Erkennung: {m}', 'l.pwChanged': 'Passwort geändert', 'l.passkey': 'Passkey', 'l.passkeyPresent': 'vorhanden',
+    'l.passkeyCreated': 'erstellt {d}', 'l.passkeyNote': 'Privater Schlüssel nicht gedruckt.',
+    'l.cardholder': 'Karteninhaber', 'l.brand': 'Marke', 'l.number': 'Kartennummer', 'l.expiry': 'Gültig bis', 'l.code': 'Prüfnummer',
+    'l.fingerprint': 'Fingerabdruck', 'l.pubkey': 'Öffentlicher Schlüssel', 'l.privkey': 'Privater Schlüssel',
+    'l.notes': 'Notizen', 'l.yes': 'Ja', 'l.no': 'Nein', 'l.linked': 'verknüpft mit {f}',
+    'l.history': 'Frühere Passwörter', 'l.until': 'bis {d}',
+    'l.folder': 'Ordner', 'l.collections': 'Sammlungen', 'l.unknown': 'unbekannt', 'l.reprompt': 'Master-Passwort-Abfrage',
+    'l.created': 'Erstellt', 'l.revised': 'Geändert', 'l.archived': 'Archiviert', 'l.deleted': 'Gelöscht',
+    'l.extra': 'Weitere Daten: {k}', 'l.content': 'Inhalt', 'l.noContent': 'Keine weiteren Angaben',
+    'l.chars': '{n} Zeichen',
+    'match.0': 'Basisdomain', 'match.1': 'Host', 'match.2': 'Beginnt mit', 'match.3': 'Exakt', 'match.4': 'Regulärer Ausdruck', 'match.5': 'Nie',
+    'id.title': 'Anrede', 'id.firstName': 'Vorname', 'id.middleName': 'Zweiter Vorname', 'id.lastName': 'Nachname', 'id.username': 'Benutzername',
+    'id.company': 'Firma', 'id.email': 'E-Mail', 'id.phone': 'Telefon', 'id.address1': 'Adresse 1', 'id.address2': 'Adresse 2', 'id.address3': 'Adresse 3',
+    'id.postalCode': 'PLZ', 'id.city': 'Ort', 'id.state': 'Bundesland/Region', 'id.country': 'Land', 'id.ssn': 'Sozialversicherungsnr.',
+    'id.passportNumber': 'Reisepassnr.', 'id.licenseNumber': 'Führerscheinnr.', 'id.fullName': 'Vollständiger Name',
+    'link.100': 'Benutzername', 'link.101': 'Passwort', 'link.300': 'Karteninhaber', 'link.301': 'Ablaufmonat', 'link.302': 'Ablaufjahr',
+    'link.303': 'Prüfnummer', 'link.304': 'Marke', 'link.305': 'Kartennummer',
+    'doc.title': 'Passwort-Tresor', 'doc.titleCompact': 'Zugangsdaten', 'doc.stamp': 'VERTRAULICH',
+    'doc.meta': 'Ausdruck vom {date}, {n} Einträge in {g} Kategorien, gruppiert nach {by}',
+    'doc.byFolder': 'Ordner', 'doc.byType': 'Eintragstyp',
+    'doc.note': 'Dieses Dokument enthält alle Zugangsdaten im Klartext. Verwahre es sicher, etwa im Tresor oder Bankschließfach, und schreddere ältere Ausdrucke.',
+    'doc.digits': 'Ziffern', 'doc.symbols': 'Sonderzeichen', 'doc.spaces': 'Leerzeichen',
+    'doc.toc': 'Inhalt', 'doc.asOf': 'Stand {date}', 'doc.confidential': 'Vertraulich',
+    'doc.footer': 'Erstellt mit Tresor-Ausdruck {v}, lokal und offline',
+    'n.entry1': '1 Eintrag', 'n.entryN': '{n} Einträge',
+    'cat.landmark': 'Bank und Finanzen', 'cat.piggy-bank': 'Sparen', 'cat.bitcoin': 'Krypto', 'cat.briefcase-business': 'Arbeit',
+    'cat.mail': 'E-Mail', 'cat.shopping-cart': 'Shopping', 'cat.package': 'Versand', 'cat.message-circle': 'Messenger',
+    'cat.users': 'Soziale Netzwerke', 'cat.clapperboard': 'Streaming und Film', 'cat.tv': 'Fernsehen', 'cat.music': 'Musik',
+    'cat.gamepad-2': 'Spiele', 'cat.building-2': 'Behörden', 'cat.receipt-text': 'Steuern und Rechnungen', 'cat.scale': 'Recht und Verträge',
+    'cat.heart-pulse': 'Gesundheit', 'cat.shield-check': 'Versicherung', 'cat.plane': 'Reisen', 'cat.train-front': 'Bahn und Nahverkehr',
+    'cat.car': 'Auto', 'cat.motorbike': 'Motorrad', 'cat.house': 'Haus und Wohnen', 'cat.zap': 'Energie', 'cat.router': 'Netzwerk',
+    'cat.server': 'Server und IT', 'cat.code-xml': 'Entwicklung', 'cat.cloud': 'Cloud und Backup', 'cat.smartphone': 'Mobilfunk',
+    'cat.graduation-cap': 'Bildung', 'cat.flag': 'Verein', 'cat.user-round': 'Privat', 'cat.baby': 'Kinder', 'cat.paw-print': 'Haustiere',
+    'cat.utensils': 'Essen', 'cat.dumbbell': 'Sport', 'cat.newspaper': 'Nachrichten und Abos', 'cat.camera': 'Fotos',
+    'cat.wrench': 'Werkzeuge und Dienste', 'cat.globe': 'Web', 'cat.lock-keyhole': 'Sicherheit', 'cat.star': 'Wichtig',
+    'cat.tag': 'Sonstiges', 'cat.folder': 'Ordner (neutral)', 'cat.folder-x': 'Ordner unbekannt'
+  },
+
+  en: {
+    'locale': 'en-US',
+    'app.title': 'Tresor-Ausdruck', 'app.version': 'Version',
+    'lang.label': 'Language',
+    'help.button': 'Help', 'help.title': 'Help', 'help.close': 'Close',
+    'step1': 'Load export', 'step2': 'Choose entries', 'step3': 'Format', 'step4': 'Print',
+    'drop.title': 'Drop JSON file here', 'drop.sub': 'or click to choose it',
+    'scope.all': 'All', 'scope.sel': 'Selected',
+    'search.ph': 'Name, user, website, folder',
+    'sel.hits': 'Select all matches', 'sel.none': 'Clear selection', 'sel.noHits': 'No matches. Try another search term.',
+    'sel.inFolder': '{type} in {folder}',
+    'group.label': 'Group by', 'group.folder': 'Folder', 'group.type': 'Entry type',
+    'icons.summary': 'Customize folder icons', 'icons.for': 'Icon for {name}',
+    'detail.label': 'Detail', 'detail.full': 'Complete', 'detail.compact': 'Compact',
+    'paper.iso': 'ISO', 'paper.us': 'US',
+    'layout.direct': 'Own paper', 'layout.sheet': '{base} cut sheet',
+    'orient.portrait': 'Portrait', 'orient.landscape': 'Landscape',
+    'onePerPage': 'Each entry on its own page',
+    'print': 'Print', 'clear': 'Remove data from page',
+    'empty.title': 'No export loaded yet',
+    'empty.text': 'Load your Bitwarden export on the left. The preview appears here, exactly as it will be printed.',
+    'empty.selTitle': 'Nothing selected yet',
+    'empty.selText': 'Tick the entries you want to print in the list on the left.',
+    'err.copy': 'Copy details', 'err.close': 'Close',
+    'err.unexpected': 'Unexpected error: {msg}',
+    'err.render': 'Error while preparing the printout: {msg}',
+    'err.process': 'The file could not be processed: {msg}',
+    'err.notJson': 'The file is not a valid JSON file.',
+    'err.notObject': 'Unexpected structure: this is not a Bitwarden export (not a JSON object).',
+    'err.encrypted': 'This is an encrypted export, which this page cannot read.\nIn Bitwarden, use “Export vault” with the “.json” format (not “.json (Encrypted)”).',
+    'err.noItems': 'Unexpected structure: the “items” list is missing. Is this really a Bitwarden JSON export?',
+    'err.tooBig': 'The file is larger than 50 MB, which is implausible for a vault export.',
+    'st.loaded': '{n} entries and {f} folders loaded.', 'st.hints': 'Notes on the export:',
+    'w.foldersNoList': '“folders” is not a list and was ignored.',
+    'w.folderNoId': 'Folder no. {n} has no valid ID and was ignored.',
+    'w.itemNotObject': 'Entry no. {n} is not an object and was skipped.',
+    'w.unknownType': '“{name}” has an unknown type ({type}) and will be printed with raw data.',
+    'w.noName': 'Entry no. {n} has no name.',
+    'w.unknownFolder': '“{name}” refers to an unknown folder and is listed under “Unknown folder”.',
+    'w.empty': 'The export contains no entries.',
+    'w.cut1': '1 entry does not fit on the {fmt} card and would be cut off:',
+    'w.cutN': '{n} entries do not fit on the {fmt} card and would be cut off:',
+    'w.cutFix': 'Fix: choose “Compact” detail or a larger format.',
+    'overflow': 'Cut off: choose a larger format or “Compact”',
+    'folder.none': 'No folder', 'folder.unknown': 'Unknown folder', 'folder.noName': '(unnamed folder)',
+    'noName': '(no name)', 'field.noName': '(unnamed field)',
+    'type.1': 'Login', 'type.2': 'Secure note', 'type.3': 'Card', 'type.4': 'Identity', 'type.5': 'SSH key', 'type.x': 'Type {t}',
+    'tgroup.1': 'Logins', 'tgroup.2': 'Secure notes', 'tgroup.3': 'Payment cards', 'tgroup.4': 'Identities', 'tgroup.5': 'SSH keys', 'tgroup.x': 'Unknown type ({t})',
+    'l.username': 'Username', 'l.password': 'Password', 'l.totp': 'TOTP key', 'l.website': 'Website', 'l.websiteN': 'Website {n}',
+    'l.match': 'match: {m}', 'l.pwChanged': 'Password changed', 'l.passkey': 'Passkey', 'l.passkeyPresent': 'present',
+    'l.passkeyCreated': 'created {d}', 'l.passkeyNote': 'Private key not printed.',
+    'l.cardholder': 'Cardholder', 'l.brand': 'Brand', 'l.number': 'Card number', 'l.expiry': 'Expires', 'l.code': 'Security code',
+    'l.fingerprint': 'Fingerprint', 'l.pubkey': 'Public key', 'l.privkey': 'Private key',
+    'l.notes': 'Notes', 'l.yes': 'Yes', 'l.no': 'No', 'l.linked': 'linked to {f}',
+    'l.history': 'Previous passwords', 'l.until': 'until {d}',
+    'l.folder': 'Folder', 'l.collections': 'Collections', 'l.unknown': 'unknown', 'l.reprompt': 'Master password re-prompt',
+    'l.created': 'Created', 'l.revised': 'Modified', 'l.archived': 'Archived', 'l.deleted': 'Deleted',
+    'l.extra': 'Additional data: {k}', 'l.content': 'Content', 'l.noContent': 'No further details',
+    'l.chars': '{n} characters',
+    'match.0': 'Base domain', 'match.1': 'Host', 'match.2': 'Starts with', 'match.3': 'Exact', 'match.4': 'Regular expression', 'match.5': 'Never',
+    'id.title': 'Title', 'id.firstName': 'First name', 'id.middleName': 'Middle name', 'id.lastName': 'Last name', 'id.username': 'Username',
+    'id.company': 'Company', 'id.email': 'Email', 'id.phone': 'Phone', 'id.address1': 'Address 1', 'id.address2': 'Address 2', 'id.address3': 'Address 3',
+    'id.postalCode': 'ZIP / Postal code', 'id.city': 'City', 'id.state': 'State / Province', 'id.country': 'Country', 'id.ssn': 'Social Security number',
+    'id.passportNumber': 'Passport number', 'id.licenseNumber': 'License number', 'id.fullName': 'Full name',
+    'link.100': 'Username', 'link.101': 'Password', 'link.300': 'Cardholder', 'link.301': 'Expiration month', 'link.302': 'Expiration year',
+    'link.303': 'Security code', 'link.304': 'Brand', 'link.305': 'Card number',
+    'doc.title': 'Password vault', 'doc.titleCompact': 'Credentials', 'doc.stamp': 'CONFIDENTIAL',
+    'doc.meta': 'Printed {date}, {n} entries in {g} categories, grouped by {by}',
+    'doc.byFolder': 'folder', 'doc.byType': 'entry type',
+    'doc.note': 'This document contains all credentials in plain text. Keep it safe, for example in a safe or safe deposit box, and shred older printouts.',
+    'doc.digits': 'digits', 'doc.symbols': 'symbols', 'doc.spaces': 'spaces',
+    'doc.toc': 'Contents', 'doc.asOf': 'As of {date}', 'doc.confidential': 'Confidential',
+    'doc.footer': 'Created with Tresor-Ausdruck {v}, locally and offline',
+    'n.entry1': '1 entry', 'n.entryN': '{n} entries',
+    'cat.landmark': 'Banking and finance', 'cat.piggy-bank': 'Savings', 'cat.bitcoin': 'Crypto', 'cat.briefcase-business': 'Work',
+    'cat.mail': 'Email', 'cat.shopping-cart': 'Shopping', 'cat.package': 'Shipping', 'cat.message-circle': 'Messaging',
+    'cat.users': 'Social networks', 'cat.clapperboard': 'Streaming and movies', 'cat.tv': 'TV', 'cat.music': 'Music',
+    'cat.gamepad-2': 'Games', 'cat.building-2': 'Government', 'cat.receipt-text': 'Taxes and bills', 'cat.scale': 'Legal and contracts',
+    'cat.heart-pulse': 'Health', 'cat.shield-check': 'Insurance', 'cat.plane': 'Travel', 'cat.train-front': 'Rail and transit',
+    'cat.car': 'Car', 'cat.motorbike': 'Motorcycle', 'cat.house': 'Home', 'cat.zap': 'Utilities and energy', 'cat.router': 'Network',
+    'cat.server': 'Servers and IT', 'cat.code-xml': 'Development', 'cat.cloud': 'Cloud and backup', 'cat.smartphone': 'Mobile',
+    'cat.graduation-cap': 'Education', 'cat.flag': 'Clubs', 'cat.user-round': 'Personal', 'cat.baby': 'Kids', 'cat.paw-print': 'Pets',
+    'cat.utensils': 'Food', 'cat.dumbbell': 'Sports', 'cat.newspaper': 'News and subscriptions', 'cat.camera': 'Photos',
+    'cat.wrench': 'Tools and services', 'cat.globe': 'Web', 'cat.lock-keyhole': 'Security', 'cat.star': 'Important',
+    'cat.tag': 'Other', 'cat.folder': 'Folder (neutral)', 'cat.folder-x': 'Unknown folder'
+  }
+};
+
+let LANG = 'de';
+
+/* Text holen; fehlt ein Schlüssel in der Sprache, wird Englisch und dann der Schlüssel selbst genutzt */
+function t(key, vars) {
+  let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? String(vars[k]) : m));
+  return s;
+}
+function nEntries(n) { return n === 1 ? t('n.entry1') : t('n.entryN', { n }); }
+function locale() {
+  if (LANG === 'en' && /^en-/i.test(navigator.language || '')) return navigator.language;
+  return t('locale');
+}
+
+function detectLang() {
+  const prefs = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  for (const p of prefs) {
+    const base = String(p).toLowerCase().split('-')[0];
+    if (I18N[base]) return base;
+  }
+  return 'en';
+}
 
 /* ===== Fehleranzeige (Pflicht-Standard: sichtbare Fehler) ===== */
 let lastErrorDetails = '';
 
 class UserError extends Error {
-  constructor(message, cause) { super(message); this.name = 'UserError'; this.cause = cause; }
+  constructor(key, vars, cause) { super(t(key, vars)); this.name = 'UserError'; this.key = key; this.cause = cause; }
 }
 
 function showError(userMessage, err) {
-  const tech = err ? (err.stack || String(err)) + (err.cause ? '\nUrsache: ' + (err.cause.stack || String(err.cause)) : '') : '';
-  lastErrorDetails = 'Tresor-Ausdruck v' + APP_VERSION + '\nZeit: ' + new Date().toISOString() +
-    '\nMeldung: ' + userMessage + (tech ? '\nTechnisch: ' + tech : '');
+  const tech = err ? (err.stack || String(err)) + (err.cause ? '\nCause: ' + (err.cause.stack || String(err.cause)) : '') : '';
+  lastErrorDetails = 'Tresor-Ausdruck v' + APP_VERSION + '\nTime: ' + new Date().toISOString() + '\nLang: ' + LANG +
+    '\nMessage: ' + userMessage + (tech ? '\nTechnical: ' + tech : '');
   document.getElementById('errormsg').textContent = userMessage;
   document.getElementById('errorbar').classList.add('show');
 }
 
-window.addEventListener('error', e => showError('Unerwarteter Fehler: ' + (e.message || 'unbekannt'), e.error || e.message));
-window.addEventListener('unhandledrejection', e => showError('Unerwarteter Fehler: ' + ((e.reason && e.reason.message) || e.reason), e.reason));
+window.addEventListener('error', e => showError(t('err.unexpected', { msg: e.message || '?' }), e.error || e.message));
+window.addEventListener('unhandledrejection', e => showError(t('err.unexpected', { msg: (e.reason && e.reason.message) || e.reason }), e.reason));
 
 document.getElementById('btnCloseErr').addEventListener('click', () => document.getElementById('errorbar').classList.remove('show'));
 document.getElementById('btnCopyErr').addEventListener('click', async () => {
@@ -500,8 +775,8 @@ function guillocheBand(color, strokeW) {
     const ph = i * 2 * Math.PI / n;
     let d = '';
     for (let x = 0; x <= w; x += 1.5) {
-      const t = x / w * 2 * Math.PI;
-      const y = h / 2 + h * 0.44 * Math.sin(t * 8 + ph) * (0.6 + 0.4 * Math.cos(t * 2 + ph * 0.5));
+      const tt = x / w * 2 * Math.PI;
+      const y = h / 2 + h * 0.44 * Math.sin(tt * 8 + ph) * (0.6 + 0.4 * Math.cos(tt * 2 + ph * 0.5));
       d += (x === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(2);
     }
     paths.push('<path d="' + d + '"/>');
@@ -518,9 +793,9 @@ function rosette(colorA, colorB) {
     let d = '';
     const steps = 1400;
     for (let k = 0; k <= steps; k++) {
-      const t = k / steps * 2 * Math.PI;
-      const x = (R + r) * Math.cos(t) - dd * Math.cos((R + r) / r * t);
-      const y = (R + r) * Math.sin(t) - dd * Math.sin((R + r) / r * t);
+      const tt = k / steps * 2 * Math.PI;
+      const x = (R + r) * Math.cos(tt) - dd * Math.cos((R + r) / r * tt);
+      const y = (R + r) * Math.sin(tt) - dd * Math.sin((R + r) / r * tt);
       d += (k === 0 ? 'M' : 'L') + (x + 100).toFixed(2) + ' ' + (y + 100).toFixed(2);
     }
     out.push('<path d="' + d + 'Z" fill="none" stroke="' + col + '" stroke-width="' + sw + '"/>');
@@ -592,55 +867,54 @@ const ICONS = {
   "tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />"
   };
 
-/* Symbol-Katalog für Ordner: [Symbol, Bezeichnung, Stichwörter]. Ein Stichwort trifft, wenn ein Wort des
-   Ordnernamens damit beginnt; „=“ davor verlangt ein exakt gleiches Wort (z. B. „=it“ nicht in „Mitglied“). */
+/* Symbol-Katalog für Ordner: [Symbol, Stichwörter (deutsch und englisch)]. Bezeichnungen stehen in I18N als „cat.<Symbol>“.
+   Ein Stichwort trifft, wenn ein Wort des Ordnernamens damit beginnt; „=“ davor verlangt ein exakt gleiches Wort. */
 const ICON_CATALOG = [
-  ['landmark', 'Bank und Finanzen', ['bank', 'finanz', 'konto', 'geld', 'sparkasse', 'volksbank', 'raiffeisen', '=ing', 'dkb', 'comdirect', 'paypal', 'depot', 'broker', 'kredit', 'giro']],
-  ['piggy-bank', 'Sparen', ['spar', 'tagesgeld', 'festgeld']],
-  ['bitcoin', 'Krypto', ['krypto', 'crypto', 'bitcoin', 'coin']],
-  ['briefcase-business', 'Arbeit', ['arbeit', 'job', 'firma', 'büro', 'buero', 'work', 'beruf', 'dienst', 'office']],
-  ['mail', 'E-Mail', ['mail', 'e-mail', 'email', 'postfach', 'gmx', 'web.de', 'outlook']],
-  ['shopping-cart', 'Shopping', ['shop', 'einkauf', 'kauf', 'amazon', 'ebay', 'otto', 'zalando', 'bestell']],
-  ['package', 'Versand', ['versand', 'paket', 'dhl', 'hermes', 'dpd', '=post']],
-  ['message-circle', 'Messenger', ['messenger', 'whatsapp', 'signal', 'telegram', 'chat', 'discord']],
-  ['users', 'Soziale Netzwerke', ['social', 'sozial', 'facebook', 'instagram', 'twitter', 'linkedin', 'xing', 'forum', 'community', 'mastodon', 'reddit']],
-  ['clapperboard', 'Streaming und Film', ['stream', 'netflix', 'disney', 'video', 'film', 'kino', 'youtube']],
-  ['tv', 'Fernsehen', ['=tv', 'fernseh', '=sky', 'dazn', 'waipu', 'zattoo']],
-  ['music', 'Musik', ['musik', 'music', 'spotify', 'deezer', 'audio', 'podcast']],
-  ['gamepad-2', 'Spiele', ['spiel', 'game', 'gaming', 'steam', 'playstation', 'xbox', 'nintendo']],
-  ['building-2', 'Behörden', ['behörde', 'behoerde', '=amt', 'ämter', 'staat', 'stadt', 'gemeinde', 'ausweis', 'elster', 'rente', 'bürger']],
-  ['receipt-text', 'Steuern und Rechnungen', ['steuer', 'rechnung', 'beleg', 'buchhaltung']],
-  ['scale', 'Recht und Verträge', ['recht', 'anwalt', 'gericht', 'betreuung', 'vertrag', 'verträge']],
-  ['heart-pulse', 'Gesundheit', ['gesund', 'arzt', 'ärzt', 'kranken', 'klinik', 'apotheke', 'health', 'pflege']],
-  ['shield-check', 'Versicherung', ['versicher', 'allianz', 'huk', 'ergo', 'adac', '=avd']],
-  ['plane', 'Reisen', ['reise', 'urlaub', 'flug', 'travel', 'booking', 'airline', 'hotel']],
-  ['train-front', 'Bahn und Nahverkehr', ['bahn', 'zug', '=db', 'öpnv', 'oepnv', 'mvv', '=avv', 'ticket']],
-  ['car', 'Auto', ['auto', '=kfz', 'fahrzeug', 'škoda', 'skoda', 'tank', 'karoq']],
-  ['motorbike', 'Motorrad', ['motorrad', 'moto', 'roller', 'biker']],
-  ['house', 'Haus und Wohnen', ['haus', 'wohnung', 'miete', 'home', 'zuhause', 'nebenkosten', 'smarthome']],
-  ['zap', 'Energie', ['strom', 'energie', '=gas', 'stadtwerke', 'solar', 'photovoltaik']],
-  ['router', 'Netzwerk', ['netzwerk', 'wlan', 'wifi', 'router', 'fritz', '=vpn', '=lan']],
-  ['server', 'Server und IT', ['server', '=nas', 'qnap', '=it', 'admin', 'hosting', 'ionos', 'domain', 'technik', 'computer', '=pc', 'vaultwarden', 'citrix']],
-  ['code-xml', 'Entwicklung', ['=dev', 'entwickl', 'github', 'gitlab', 'code', 'programm']],
-  ['cloud', 'Cloud und Backup', ['cloud', 'dropbox', 'onedrive', 'icloud', 'drive', 'backup']],
-  ['smartphone', 'Mobilfunk', ['handy', 'mobil', 'telefon', 'vodafone', 'telekom', '=o2', '=sim']],
-  ['graduation-cap', 'Bildung', ['schule', '=uni', 'studium', 'bildung', 'lernen', 'kurs', 'academy']],
-  ['flag', 'Verein', ['verein', 'club', '=e.v', 'mitglied']],
-  ['user-round', 'Privat', ['privat', 'persönlich', 'persoenlich', '=ich', 'familie', 'family']],
-  ['baby', 'Kinder', ['=kind', 'kinder', '=kita', 'baby']],
-  ['paw-print', 'Haustiere', ['tier', 'hund', 'katze', '=pet']],
-  ['utensils', 'Essen', ['essen', 'restaurant', 'lieferando', 'rezept', 'food']],
-  ['dumbbell', 'Sport', ['sport', 'fitness', '=gym', 'training', 'strava']],
-  ['newspaper', 'Nachrichten und Abos', ['news', 'zeitung', 'nachricht', '=abo', 'abos', 'presse']],
-  ['camera', 'Fotos', ['foto', 'photo', 'kamera', 'bilder']],
-  ['wrench', 'Werkzeuge und Dienste', ['werkzeug', 'tool', 'wartung', 'handwerk']],
-  ['globe', 'Web', ['=web', 'internet', 'online', 'website']],
-  ['lock-keyhole', 'Sicherheit', ['sicherheit', 'security', 'passw', '=2fa', 'tresor']],
-  ['star', 'Wichtig', ['wichtig', 'favorit', 'important']],
-  ['tag', 'Sonstiges', ['sonstig', 'diverse', 'misc', 'andere']],
-  ['folder', 'Ordner (neutral)', []]
+  ['landmark', ['bank', 'finanz', 'financ', 'konto', 'account', 'geld', 'money', 'sparkasse', 'volksbank', 'raiffeisen', '=ing', 'dkb', 'comdirect', 'paypal', 'depot', 'broker', 'invest', 'kredit', 'credit', 'giro', 'chase', 'wells', 'citi']],
+  ['piggy-bank', ['spar', 'saving', 'tagesgeld', 'festgeld', 'retirement', '401k']],
+  ['bitcoin', ['krypto', 'crypto', 'bitcoin', 'coin', 'wallet']],
+  ['briefcase-business', ['arbeit', 'job', 'firma', 'büro', 'buero', 'work', 'beruf', 'dienst', 'office', 'business', 'company', 'employer', 'career']],
+  ['mail', ['mail', 'e-mail', 'email', 'postfach', 'gmx', 'web.de', 'outlook', 'gmail', 'inbox']],
+  ['shopping-cart', ['shop', 'einkauf', 'kauf', 'amazon', 'ebay', 'otto', 'zalando', 'bestell', 'store', 'retail', 'purchase']],
+  ['package', ['versand', 'paket', 'dhl', 'hermes', 'dpd', '=post', 'shipping', 'delivery', 'ups', 'fedex', 'usps']],
+  ['message-circle', ['messenger', 'messag', 'whatsapp', 'signal', 'telegram', 'chat', 'discord', 'slack']],
+  ['users', ['social', 'sozial', 'facebook', 'instagram', 'twitter', 'linkedin', 'xing', 'forum', 'community', 'mastodon', 'reddit', 'tiktok']],
+  ['clapperboard', ['stream', 'netflix', 'disney', 'video', 'film', 'kino', 'movie', 'youtube', 'hulu', 'entertainment']],
+  ['tv', ['=tv', 'fernseh', '=sky', 'dazn', 'waipu', 'zattoo', 'cable']],
+  ['music', ['musik', 'music', 'spotify', 'deezer', 'audio', 'podcast']],
+  ['gamepad-2', ['spiel', 'game', 'gaming', 'steam', 'playstation', 'xbox', 'nintendo']],
+  ['building-2', ['behörde', 'behoerde', '=amt', 'ämter', 'staat', 'stadt', 'gemeinde', 'ausweis', 'elster', 'rente', 'bürger', 'government', '=gov', 'state', 'city', 'dmv', 'irs', 'public']],
+  ['receipt-text', ['steuer', 'rechnung', 'beleg', 'buchhaltung', '=tax', 'taxes', 'bill', 'invoice', 'accounting']],
+  ['scale', ['recht', 'anwalt', 'gericht', 'betreuung', 'vertrag', 'verträge', 'legal', '=law', 'lawyer', 'court', 'contract']],
+  ['heart-pulse', ['gesund', 'arzt', 'ärzt', 'kranken', 'klinik', 'apotheke', 'health', 'pflege', 'medical', 'doctor', 'clinic', 'pharmacy', 'dental']],
+  ['shield-check', ['versicher', 'allianz', 'huk', 'ergo', 'adac', '=avd', 'insurance', 'geico', 'aaa']],
+  ['plane', ['reise', 'urlaub', 'flug', 'travel', 'booking', 'airline', 'hotel', 'flight', 'trip', 'vacation']],
+  ['train-front', ['bahn', 'zug', '=db', 'öpnv', 'oepnv', 'mvv', '=avv', 'ticket', 'train', 'transit', 'rail', 'subway']],
+  ['car', ['auto', '=kfz', 'fahrzeug', 'škoda', 'skoda', 'tank', 'karoq', '=car', 'cars', 'vehicle', 'parking']],
+  ['motorbike', ['motorrad', 'moto', 'roller', 'biker', 'motorcycle']],
+  ['house', ['haus', 'wohnung', 'miete', 'home', 'zuhause', 'nebenkosten', 'smarthome', 'house', 'rent', 'apartment', 'mortgage']],
+  ['zap', ['strom', 'energie', '=gas', 'stadtwerke', 'solar', 'photovoltaik', 'utilit', 'electric', 'energy', 'power']],
+  ['router', ['netzwerk', 'wlan', 'wifi', 'wi-fi', 'router', 'fritz', '=vpn', '=lan', 'network', 'isp']],
+  ['server', ['server', '=nas', 'qnap', 'synology', '=it', 'admin', 'hosting', 'ionos', 'domain', 'technik', 'tech', 'computer', '=pc', 'vaultwarden', 'citrix', 'homelab']],
+  ['code-xml', ['=dev', 'entwickl', 'develop', 'github', 'gitlab', 'code', 'programm']],
+  ['cloud', ['cloud', 'dropbox', 'onedrive', 'icloud', 'drive', 'backup']],
+  ['smartphone', ['handy', 'mobil', 'telefon', 'phone', 'vodafone', 'telekom', '=o2', '=sim', 'cell', 'verizon', 'at&t', 't-mobile', 'wireless']],
+  ['graduation-cap', ['schule', '=uni', 'studium', 'bildung', 'lernen', 'kurs', 'academy', 'school', 'university', 'college', 'education', 'course', 'learning']],
+  ['flag', ['verein', 'club', '=e.v', 'mitglied', 'member', 'association']],
+  ['user-round', ['privat', 'persönlich', 'persoenlich', '=ich', 'familie', 'family', 'personal', 'private']],
+  ['baby', ['=kind', 'kinder', '=kita', 'baby', 'kids', 'children', 'child']],
+  ['paw-print', ['tier', 'hund', 'katze', '=pet', 'pets', 'animal', '=dog', '=cat', 'vet']],
+  ['utensils', ['essen', 'restaurant', 'lieferando', 'rezept', 'food', 'dining', 'recipe']],
+  ['dumbbell', ['sport', 'fitness', '=gym', 'training', 'strava', 'workout']],
+  ['newspaper', ['news', 'zeitung', 'nachricht', '=abo', 'abos', 'presse', 'subscription', 'magazine']],
+  ['camera', ['foto', 'photo', 'kamera', 'camera', 'bilder', 'pictures']],
+  ['wrench', ['werkzeug', 'tool', 'wartung', 'handwerk', 'service', 'repair']],
+  ['globe', ['=web', 'internet', 'online', 'website']],
+  ['lock-keyhole', ['sicherheit', 'security', 'passw', '=2fa', 'tresor', 'vault', 'auth']],
+  ['star', ['wichtig', 'favorit', 'favorite', 'important']],
+  ['tag', ['sonstig', 'diverse', 'misc', 'andere', 'other']],
+  ['folder', []]
 ];
-const ICON_LABEL = Object.fromEntries(ICON_CATALOG.map(([id, label]) => [id, label]));
 const TYPE_ICON = { 1: 'key-round', 2: 'notebook-pen', 3: 'credit-card', 4: 'id-card', 5: 'square-terminal' };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -658,12 +932,14 @@ function icon(id) {
   return svg;
 }
 
-function guessFolderIcon(title) {
-  if (title === 'Ohne Ordner') return 'folder';
-  if (title === 'Unbekannter Ordner') return 'folder-x';
-  const lower = title.toLowerCase();
-  const words = lower.split(/[^\p{L}\p{N}.\-]+/u).filter(Boolean);
-  for (const [id, , keys] of ICON_CATALOG) {
+/* Ordner werden intern über Schlüssel geführt, damit ein Sprachwechsel die Zuordnung nicht verliert */
+const FOLDER_NONE = '\u0000none', FOLDER_UNKNOWN = '\u0000unknown';
+
+function guessFolderIcon(key) {
+  if (key === FOLDER_NONE) return 'folder';
+  if (key === FOLDER_UNKNOWN) return 'folder-x';
+  const words = key.toLowerCase().split(/[^\p{L}\p{N}.\-&]+/u).filter(Boolean);
+  for (const [id, keys] of ICON_CATALOG) {
     for (const k of keys) {
       if (k.startsWith('=') ? words.includes(k.slice(1)) : words.some(w => w.startsWith(k))) return id;
     }
@@ -671,32 +947,16 @@ function guessFolderIcon(title) {
   return 'folder';
 }
 
-function folderIcon(folderId) { return state.folderIcons.get(folderTitle(folderId)) || 'folder'; }
-
 /* ===== Bitwarden-Konstanten ===== */
-const TYPE_NAME  = { 1: 'Anmeldung', 2: 'Sichere Notiz', 3: 'Karte', 4: 'Identität', 5: 'SSH-Schlüssel' };
-const TYPE_GROUP = { 1: 'Anmeldungen', 2: 'Sichere Notizen', 3: 'Zahlungskarten', 4: 'Identitäten', 5: 'SSH-Schlüssel' };
 const TYPE_ORDER = [1, 3, 4, 2, 5];
 const TYPE_SUBOBJ = { 1: 'login', 2: 'secureNote', 3: 'card', 4: 'identity', 5: 'sshKey' };
-
-const URI_MATCH = { 0: 'Basisdomain', 1: 'Host', 2: 'Beginnt mit', 3: 'Exakt', 4: 'Regulärer Ausdruck', 5: 'Nie' };
-
-const LINKED_ID = {
-  100: 'Benutzername', 101: 'Passwort',
-  300: 'Karteninhaber', 301: 'Ablaufmonat', 302: 'Ablaufjahr', 303: 'Prüfnummer', 304: 'Marke', 305: 'Kartennummer',
-  400: 'Anrede', 401: 'Zweiter Vorname', 402: 'Adresse 1', 403: 'Adresse 2', 404: 'Adresse 3', 405: 'Ort',
-  406: 'Bundesland/Region', 407: 'PLZ', 408: 'Land', 409: 'Firma', 410: 'E-Mail', 411: 'Telefon',
-  412: 'Sozialversicherungsnr.', 413: 'Benutzername', 414: 'Reisepassnr.', 415: 'Führerscheinnr.',
-  416: 'Vorname', 417: 'Nachname', 418: 'Vollständiger Name'
-};
-
-const IDENTITY_FIELDS = [
-  ['title', 'Anrede'], ['firstName', 'Vorname'], ['middleName', 'Zweiter Vorname'], ['lastName', 'Nachname'],
-  ['username', 'Benutzername'], ['company', 'Firma'], ['email', 'E-Mail'], ['phone', 'Telefon'],
-  ['address1', 'Adresse 1'], ['address2', 'Adresse 2'], ['address3', 'Adresse 3'],
-  ['postalCode', 'PLZ'], ['city', 'Ort'], ['state', 'Bundesland/Region'], ['country', 'Land'],
-  ['ssn', 'Sozialversicherungsnr.'], ['passportNumber', 'Reisepassnr.'], ['licenseNumber', 'Führerscheinnr.']
-];
+const KNOWN_TYPES = new Set([1, 2, 3, 4, 5]);
+const IDENTITY_FIELDS = ['title', 'firstName', 'middleName', 'lastName', 'username', 'company', 'email', 'phone',
+  'address1', 'address2', 'address3', 'postalCode', 'city', 'state', 'country', 'ssn', 'passportNumber', 'licenseNumber'];
+/* Verknüpfte Felder bei Identitäten (Bitwarden-IDs 400–418) */
+const LINKED_IDENTITY = { 400: 'title', 401: 'middleName', 402: 'address1', 403: 'address2', 404: 'address3', 405: 'city', 406: 'state',
+  407: 'postalCode', 408: 'country', 409: 'company', 410: 'email', 411: 'phone', 412: 'ssn', 413: 'username', 414: 'passportNumber',
+  415: 'licenseNumber', 416: 'firstName', 417: 'lastName', 418: 'fullName' };
 
 /* Bekannte Schlüssel. Alles andere mit Inhalt wird unter „Weitere Daten“ gedruckt, damit nichts verloren geht. */
 const KNOWN_ITEM_KEYS = new Set(['id', 'organizationId', 'folderId', 'type', 'reprompt', 'name', 'notes', 'favorite',
@@ -705,22 +965,30 @@ const KNOWN_SUB_KEYS = {
   login: new Set(['uris', 'username', 'password', 'totp', 'fido2Credentials', 'passwordRevisionDate']),
   secureNote: new Set(['type']),
   card: new Set(['cardholderName', 'brand', 'number', 'expMonth', 'expYear', 'code']),
-  identity: new Set(IDENTITY_FIELDS.map(f => f[0])),
+  identity: new Set(IDENTITY_FIELDS),
   sshKey: new Set(['privateKey', 'publicKey', 'keyFingerprint'])
 };
 
-/* ===== Papierformate ===== */
+/* ===== Papierformate (mm) ===== */
 const PAPER = {
-  A4: { w: 210, h: 297, margin: 12 },
-  A5: { w: 148, h: 210, margin: 10 },
-  A6: { w: 105, h: 148, margin: 7 },
-  A7: { w: 74,  h: 105, margin: 5 }
+  A4:     { w: 210,   h: 297,   margin: 12, size: '' },
+  A5:     { w: 148,   h: 210,   margin: 10, size: '' },
+  A6:     { w: 105,   h: 148,   margin: 7,  size: 's' },
+  A7:     { w: 74,    h: 105,   margin: 5,  size: 'xs' },
+  Letter: { w: 215.9, h: 279.4, margin: 12, size: '' },
+  '4x6':  { w: 101.6, h: 152.4, margin: 6,  size: 's' },
+  '3x5':  { w: 76.2,  h: 127,   margin: 5,  size: 'xs' }
 };
-/* Schneidebogen auf A4 hoch: Karten passen exakt ohne Verschnitt */
+const PAPER_NAME = { A4: 'A4', A5: 'A5', A6: 'A6', A7: 'A7', Letter: 'Letter', '4x6': '4×6″', '3x5': '3×5″' };
+const BIG_FORMATS = new Set(['A4', 'A5', 'Letter']);
+const SMALL_FORMATS = new Set(['A6', 'A7', '4x6', '3x5']);
+/* Schneidebögen: Karten im Raster auf A4 bzw. US Letter, mittig angeordnet */
 const SHEET = {
-  A5: { cols: 1, rows: 2, w: 210, h: 148.5, label: 'A5 quer, 2 Karten pro A4-Bogen.', fs: 9 },
-  A6: { cols: 2, rows: 2, w: 105, h: 148.5, label: 'A6 hoch, 4 Karten pro A4-Bogen.', fs: 8.5 },
-  A7: { cols: 2, rows: 4, w: 105, h: 74.25, label: 'A7 quer, 8 Karten pro A4-Bogen.', fs: 7.5 }
+  A5:    { base: 'A4',     cols: 1, rows: 2, w: 210,   h: 148.5, fs: 9 },
+  A6:    { base: 'A4',     cols: 2, rows: 2, w: 105,   h: 148.5, fs: 8.5 },
+  A7:    { base: 'A4',     cols: 2, rows: 4, w: 105,   h: 74.25, fs: 7.5 },
+  '4x6': { base: 'Letter', cols: 2, rows: 1, w: 101.6, h: 152.4, fs: 8.5 },
+  '3x5': { base: 'Letter', cols: 2, rows: 2, w: 76.2,  h: 127,   fs: 7.5 }
 };
 
 /* ===== Zustand ===== */
@@ -744,20 +1012,21 @@ function el(tag, cls, text) {
 }
 
 function $(id) { return document.getElementById(id); }
-function radio(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
+function radio(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
 
 function fmtDate(s) {
   if (isEmpty(s)) return '';
   const d = new Date(s);
   if (isNaN(d.getTime())) return String(s); // Unplausibles Datum: unverändert anzeigen statt raten
-  return d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  return d.toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function today() { return new Date().toLocaleDateString('de-DE'); }
+function today() { return new Date().toLocaleDateString(locale()); }
 
-function itemName(it) { return (typeof it.name === 'string' && it.name.trim()) ? it.name : '(ohne Namen)'; }
+function itemName(it) { return (typeof it.name === 'string' && it.name.trim()) ? it.name : t('noName'); }
+function typeName(tp) { return KNOWN_TYPES.has(tp) ? t('type.' + tp) : t('type.x', { t: tp }); }
 
-const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+let collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
 
 /* Passwort zeichenweise: Ziffern blau, Sonderzeichen rot, Leerzeichen als ␣ – hilft beim Abtippen vom Papier */
 function pwNode(str, withLength, markSpaces = true) {
@@ -775,69 +1044,55 @@ function pwNode(str, withLength, markSpaces = true) {
   if (!withLength) return span;
   const wrap = el('span');
   wrap.appendChild(span);
-  wrap.appendChild(el('span', 'pwlen', [...s].length + ' Zeichen'));
+  wrap.appendChild(el('span', 'pwlen', t('l.chars', { n: [...s].length })));
   return wrap;
 }
 
 /* ===== Einlesen und Prüfen (Pflicht-Standard: Plausibilitätsprüfung) ===== */
 const MAX_BYTES = 50 * 1024 * 1024;
 
+/* Hinweise werden als [Schlüssel, Werte] gespeichert, damit sie beim Sprachwechsel neu übersetzt werden */
 function parseExport(text) {
   let d;
   try { d = JSON.parse(text); }
-  catch (e) { throw new UserError('Die Datei ist keine gültige JSON-Datei.', e); }
+  catch (e) { throw new UserError('err.notJson', null, e); }
 
-  if (!d || typeof d !== 'object' || Array.isArray(d)) {
-    throw new UserError('Unerwarteter Aufbau: Das ist kein Bitwarden-Export (kein JSON-Objekt).');
-  }
-  if (d.encrypted === true) {
-    throw new UserError('Das ist ein verschlüsselter Export. Diese Seite kann ihn nicht lesen.\n' +
-      'Bitte in Bitwarden unter „Tresor exportieren“ das Format „.json“ wählen (nicht „.json (Encrypted)“).');
-  }
-  if (!Array.isArray(d.items)) {
-    throw new UserError('Unerwarteter Aufbau: Die Liste „items“ fehlt. Ist das wirklich ein Bitwarden-JSON-Export?');
-  }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new UserError('err.notObject');
+  if (d.encrypted === true) throw new UserError('err.encrypted');
+  if (!Array.isArray(d.items)) throw new UserError('err.noItems');
 
   const warnings = [];
   const folders = new Map();
   if (d.folders !== undefined && d.folders !== null && !Array.isArray(d.folders)) {
-    warnings.push('„folders“ ist keine Liste und wurde ignoriert.');
+    warnings.push(['w.foldersNoList']);
   } else {
     (d.folders || []).forEach((f, i) => {
-      if (!f || typeof f.id !== 'string') { warnings.push('Ordner Nr. ' + (i + 1) + ' hat keine gültige ID und wurde ignoriert.'); return; }
-      folders.set(f.id, typeof f.name === 'string' && f.name.trim() ? f.name : '(Ordner ohne Namen)');
+      if (!f || typeof f.id !== 'string') { warnings.push(['w.folderNoId', { n: i + 1 }]); return; }
+      folders.set(f.id, typeof f.name === 'string' && f.name.trim() ? f.name : null);
     });
   }
   const collections = new Map();
   if (Array.isArray(d.collections)) {
-    d.collections.forEach(c => { if (c && typeof c.id === 'string') collections.set(c.id, c.name || '(ohne Namen)'); });
+    d.collections.forEach(c => { if (c && typeof c.id === 'string') collections.set(c.id, c.name || null); });
   }
 
   const items = [];
   d.items.forEach((it, i) => {
-    if (!it || typeof it !== 'object' || Array.isArray(it)) {
-      warnings.push('Eintrag Nr. ' + (i + 1) + ' ist kein Objekt und wurde übersprungen.');
-      return;
-    }
-    if (!TYPE_NAME[it.type]) {
-      warnings.push('„' + itemName(it) + '“ hat einen unbekannten Typ (' + JSON.stringify(it.type) + ') und wird mit Rohdaten gedruckt.');
-    }
-    if (typeof it.name !== 'string' || !it.name.trim()) {
-      warnings.push('Eintrag Nr. ' + (i + 1) + ' hat keinen Namen.');
-    }
-    if (it.folderId && !folders.has(it.folderId)) {
-      warnings.push('„' + itemName(it) + '“ verweist auf einen unbekannten Ordner und steht unter „Unbekannter Ordner“.');
-    }
+    if (!it || typeof it !== 'object' || Array.isArray(it)) { warnings.push(['w.itemNotObject', { n: i + 1 }]); return; }
+    const nm = (typeof it.name === 'string' && it.name.trim()) ? it.name : null;
+    if (!KNOWN_TYPES.has(it.type)) warnings.push(['w.unknownType', { name: nm, type: JSON.stringify(it.type) }]);
+    if (!nm) warnings.push(['w.noName', { n: i + 1 }]);
+    if (it.folderId && !folders.has(it.folderId)) warnings.push(['w.unknownFolder', { name: nm }]);
     items.push(it);
   });
 
-  if (items.length === 0) warnings.push('Der Export enthält keine Einträge.');
+  if (items.length === 0) warnings.push(['w.empty']);
   return { items, folders, collections, warnings };
 }
 
 async function loadFile(file) {
   if (!file) return;
-  if (file.size > MAX_BYTES) throw new UserError('Die Datei ist größer als 50 MB. Das ist für einen Tresor-Export unplausibel.');
+  if (file.size > MAX_BYTES) throw new UserError('err.tooBig');
   const text = await file.text();
   const res = parseExport(text);
   state.data = res.items;
@@ -847,9 +1102,9 @@ async function loadFile(file) {
   state.fileName = file.name;
   state.selected = new Set();
   state.folderIcons = new Map();
-  const titles = new Set([...state.folders.values()]);
-  state.data.forEach(it => titles.add(folderTitle(it.folderId)));
-  titles.forEach(t => state.folderIcons.set(t, guessFolderIcon(t)));
+  const keys = new Set([...state.folders.keys()].map(id => folderKey(id)));
+  state.data.forEach(it => keys.add(folderKey(it.folderId)));
+  keys.forEach(k => state.folderIcons.set(k, guessFolderIcon(k)));
   renderStatus();
   setLocked(false);
   renderIconPanel();
@@ -857,49 +1112,41 @@ async function loadFile(file) {
   update();
 }
 
-/* Ordner-Symbole anpassen: erkannte Zuordnung anzeigen, per Auswahl änderbar (nur im Arbeitsspeicher) */
-function renderIconPanel() {
-  const box = $('iconrows');
-  box.replaceChildren();
-  const titles = [...state.folderIcons.keys()].sort((a, b) => collator.compare(a, b));
-  titles.forEach(t => {
-    const row = el('div', 'iconrow');
-    const pv = el('div', 'pv');
-    pv.appendChild(icon(state.folderIcons.get(t)));
-    const sel = el('select');
-    sel.setAttribute('aria-label', 'Symbol für ' + t);
-    const ids = ICON_CATALOG.map(c => c[0]).concat(['folder-x']);
-    ids.forEach(id => {
-      const o = el('option', '', id === 'folder-x' ? 'Ordner unbekannt' : ICON_LABEL[id]);
-      o.value = id;
-      if (id === state.folderIcons.get(t)) o.selected = true;
-      sel.appendChild(o);
-    });
-    sel.addEventListener('change', safe(() => {
-      state.folderIcons.set(t, sel.value);
-      pv.replaceChildren(icon(sel.value));
-      update();
-    }));
-    row.append(pv, el('span', '', t), sel);
-    box.appendChild(row);
-  });
-}
-
 function setLocked(locked) {
   ['stepSelect', 'stepFormat', 'stepPrint'].forEach(id => $(id).classList.toggle('locked', locked));
   $('emptyStage').classList.toggle('hidden', !locked);
 }
+
+/* ===== Ordner ===== */
+/* Schlüssel: Ordnername, oder Sonderschlüssel für „ohne“ und „unbekannt“ */
+function folderKey(folderId) {
+  if (!folderId) return FOLDER_NONE;
+  if (!state.folders.has(folderId)) return FOLDER_UNKNOWN;
+  return state.folders.get(folderId) ?? ('\u0000unnamed:' + folderId);
+}
+function folderTitleByKey(key) {
+  if (key === FOLDER_NONE) return t('folder.none');
+  if (key === FOLDER_UNKNOWN) return t('folder.unknown');
+  if (key.startsWith('\u0000unnamed:')) return t('folder.noName');
+  return key;
+}
+function folderTitle(folderId) { return folderTitleByKey(folderKey(folderId)); }
+function folderIcon(folderId) { return state.folderIcons.get(folderKey(folderId)) || 'folder'; }
 
 /* ===== Statusanzeige ===== */
 function renderStatus() {
   const st = $('status');
   st.replaceChildren();
   if (!state.data) return;
-  st.appendChild(el('div', 'ok', state.data.length + ' Einträge und ' + state.folders.size + ' Ordner geladen.'));
+  st.appendChild(el('div', 'ok', t('st.loaded', { n: state.data.length, f: state.folders.size })));
   if (state.warnings.length) {
-    const box = el('div', 'warnbox', 'Hinweise zum Export:');
+    const box = el('div', 'warnbox', t('st.hints'));
     const ul = el('ul');
-    state.warnings.forEach(w => ul.appendChild(el('li', '', w)));
+    state.warnings.forEach(([key, vars]) => {
+      const v = vars ? { ...vars } : null;
+      if (v && 'name' in v && !v.name) v.name = t('noName');
+      ul.appendChild(el('li', '', t(key, v)));
+    });
     box.appendChild(ul);
     st.appendChild(box);
   }
@@ -909,7 +1156,7 @@ function renderStatus() {
 function searchText(it) {
   const l = it.login || {};
   const uris = Array.isArray(l.uris) ? l.uris.map(u => (u && u.uri) || '').join(' ') : '';
-  return [itemName(it), l.username, uris, folderTitle(it.folderId), TYPE_NAME[it.type]].filter(Boolean).join(' ').toLowerCase();
+  return [itemName(it), l.username, uris, folderTitle(it.folderId), typeName(it.type)].filter(Boolean).join(' ').toLowerCase();
 }
 
 function currentHits() {
@@ -922,8 +1169,9 @@ function currentHits() {
 function renderPicklist() {
   const list = $('picklist');
   list.replaceChildren();
+  if (!state.data) return;
   const hits = currentHits();
-  if (!hits.length) { list.appendChild(el('div', 'note', 'Keine Treffer. Anderen Suchbegriff versuchen.')).style.padding = '10px'; return; }
+  if (!hits.length) { list.appendChild(el('div', 'none', t('sel.noHits'))); return; }
   hits.forEach(i => {
     const it = state.data[i];
     const lab = el('label');
@@ -939,8 +1187,36 @@ function renderPicklist() {
     nm.append(icon(TYPE_ICON[it.type] || 'circle-help'), el('span', '', itemName(it)));
     lab.appendChild(nm);
     const user = it.login && it.login.username ? ', ' + it.login.username : '';
-    lab.appendChild(el('span', 'sub', (TYPE_NAME[it.type] || 'Typ ' + it.type) + ' in ' + folderTitle(it.folderId) + user));
+    lab.appendChild(el('span', 'sub', t('sel.inFolder', { type: typeName(it.type), folder: folderTitle(it.folderId) }) + user));
     list.appendChild(lab);
+  });
+}
+
+/* Ordner-Symbole anpassen: erkannte Zuordnung anzeigen, per Auswahl änderbar (nur im Arbeitsspeicher) */
+function renderIconPanel() {
+  const box = $('iconrows');
+  box.replaceChildren();
+  const keys = [...state.folderIcons.keys()].sort((a, b) => collator.compare(folderTitleByKey(a), folderTitleByKey(b)));
+  const ids = ICON_CATALOG.map(c => c[0]).concat(['folder-x']);
+  keys.forEach(k => {
+    const row = el('div', 'iconrow');
+    const pv = el('div', 'pv');
+    pv.appendChild(icon(state.folderIcons.get(k)));
+    const sel = el('select');
+    sel.setAttribute('aria-label', t('icons.for', { name: folderTitleByKey(k) }));
+    ids.forEach(id => {
+      const o = el('option', '', t('cat.' + id));
+      o.value = id;
+      if (id === state.folderIcons.get(k)) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', safe(() => {
+      state.folderIcons.set(k, sel.value);
+      pv.replaceChildren(icon(sel.value));
+      update();
+    }));
+    row.append(pv, el('span', '', folderTitleByKey(k)), sel);
+    box.appendChild(row);
   });
 }
 
@@ -970,46 +1246,53 @@ function groupCardNumber(n) {
 }
 
 function renderLogin(tb, l, compact) {
-  addRow(tb, 'Benutzername', l.username, { mono: true });
-  addRow(tb, 'Passwort', l.password, { pw: true, len: true, secret: true });
-  addRow(tb, 'TOTP-Schlüssel', l.totp, { mono: true });
+  addRow(tb, t('l.username'), l.username, { mono: true });
+  addRow(tb, t('l.password'), l.password, { pw: true, len: true, secret: true });
+  addRow(tb, t('l.totp'), l.totp, { mono: true });
   if (Array.isArray(l.uris)) {
     const uris = l.uris.filter(u => u && !isEmpty(u.uri));
     (compact ? uris.slice(0, 1) : uris).forEach((u, i) => {
-      const label = (!compact && uris.length > 1) ? 'Website ' + (i + 1) : 'Website';
-      const match = (!compact && u.match !== null && u.match !== undefined) ? ' (Erkennung: ' + (URI_MATCH[u.match] || u.match) + ')' : '';
+      const label = (!compact && uris.length > 1) ? t('l.websiteN', { n: i + 1 }) : t('l.website');
+      const hasMatch = !compact && u.match !== null && u.match !== undefined;
+      const match = hasMatch ? ' (' + t('l.match', { m: t('match.' + u.match) }) + ')' : '';
       addRow(tb, label, u.uri + match, { mono: true });
     });
   }
   if (compact) return;
-  addRow(tb, 'Passwort geändert', fmtDate(l.passwordRevisionDate));
+  addRow(tb, t('l.pwChanged'), fmtDate(l.passwordRevisionDate));
   if (Array.isArray(l.fido2Credentials)) {
     l.fido2Credentials.forEach(c => {
       if (!c) return;
       const parts = [c.rpId || c.rpName, c.userName || c.userDisplayName].filter(x => !isEmpty(x)).join(', ');
-      addRow(tb, 'Passkey', (parts || 'vorhanden') + (c.creationDate ? ' (erstellt ' + fmtDate(c.creationDate) + ')' : '') +
-        '. Privater Schlüssel nicht gedruckt.');
+      addRow(tb, t('l.passkey'), (parts || t('l.passkeyPresent')) +
+        (c.creationDate ? ' (' + t('l.passkeyCreated', { d: fmtDate(c.creationDate) }) + ')' : '') + '. ' + t('l.passkeyNote'));
     });
   }
 }
 
 function renderCard(tb, c) {
-  addRow(tb, 'Karteninhaber', c.cardholderName);
-  addRow(tb, 'Marke', c.brand);
-  addRow(tb, 'Kartennummer', isEmpty(c.number) ? '' : groupCardNumber(c.number), { pw: true, secret: true, grouped: true });
+  addRow(tb, t('l.cardholder'), c.cardholderName);
+  addRow(tb, t('l.brand'), c.brand);
+  addRow(tb, t('l.number'), isEmpty(c.number) ? '' : groupCardNumber(c.number), { pw: true, secret: true, grouped: true });
   const exp = [c.expMonth ? String(c.expMonth).padStart(2, '0') : '', c.expYear || ''].filter(Boolean).join('/');
-  addRow(tb, 'Gültig bis', exp, { mono: true });
-  addRow(tb, 'Prüfnummer', c.code, { pw: true, secret: true });
+  addRow(tb, t('l.expiry'), exp, { mono: true });
+  addRow(tb, t('l.code'), c.code, { pw: true, secret: true });
 }
 
 function renderIdentity(tb, id) {
-  IDENTITY_FIELDS.forEach(([k, label]) => addRow(tb, label, id[k], { mono: ['ssn', 'passportNumber', 'licenseNumber', 'username'].includes(k) }));
+  IDENTITY_FIELDS.forEach(k => addRow(tb, t('id.' + k), id[k], { mono: ['ssn', 'passportNumber', 'licenseNumber', 'username'].includes(k) }));
 }
 
 function renderSsh(tb, s) {
-  addRow(tb, 'Fingerabdruck', s.keyFingerprint, { mono: true });
-  addRow(tb, 'Öffentlicher Schlüssel', s.publicKey, { mono: true, pre: true, small: true });
-  addRow(tb, 'Privater Schlüssel', s.privateKey, { mono: true, pre: true, small: true });
+  addRow(tb, t('l.fingerprint'), s.keyFingerprint, { mono: true });
+  addRow(tb, t('l.pubkey'), s.publicKey, { mono: true, pre: true, small: true });
+  addRow(tb, t('l.privkey'), s.privateKey, { mono: true, pre: true, small: true });
+}
+
+function linkedName(id) {
+  if (LINKED_IDENTITY[id]) return t('id.' + LINKED_IDENTITY[id]);
+  const s = t('link.' + id);
+  return s === 'link.' + id ? 'ID ' + id : s;
 }
 
 function renderFields(tb, fields) {
@@ -1017,12 +1300,12 @@ function renderFields(tb, fields) {
   let first = true;
   fields.forEach(f => {
     if (!f) return;
-    const name = isEmpty(f.name) ? '(Feld ohne Namen)' : f.name;
+    const name = isEmpty(f.name) ? t('field.noName') : f.name;
     let value, opts = { mono: true };
     switch (f.type) {
-      case 1: value = f.value; opts = { pw: true, secret: true }; break;    // verborgen
-      case 2: value = (f.value === 'true' || f.value === true) ? 'Ja' : 'Nein'; opts.mono = false; break; // Kontrollkästchen
-      case 3: value = 'verknüpft mit ' + (LINKED_ID[f.linkedId] || ('ID ' + f.linkedId)); opts.mono = false; break;
+      case 1: value = f.value; opts = { pw: true, secret: true }; break;    // verborgen / hidden
+      case 2: value = (f.value === 'true' || f.value === true) ? t('l.yes') : t('l.no'); opts.mono = false; break;
+      case 3: value = t('l.linked', { f: linkedName(f.linkedId) }); opts.mono = false; break;
       default: value = f.value;
     }
     if (isEmpty(value)) return;
@@ -1038,10 +1321,10 @@ function renderHistory(tb, hist) {
     if (!h || isEmpty(h.password)) return;
     const line = el('div');
     line.appendChild(pwNode(h.password, false));
-    if (h.lastUsedDate) line.appendChild(el('span', 'when', 'bis ' + fmtDate(h.lastUsedDate)));
+    if (h.lastUsedDate) line.appendChild(el('span', 'when', t('l.until', { d: fmtDate(h.lastUsedDate) })));
     box.appendChild(line);
   });
-  if (box.childNodes.length) addRow(tb, 'Frühere Passwörter', box, { sep: true });
+  if (box.childNodes.length) addRow(tb, t('l.history'), box, { sep: true });
 }
 
 function renderLeftovers(tb, it) {
@@ -1060,7 +1343,7 @@ function renderLeftovers(tb, it) {
     }
     if (!isEmpty(it[k])) rest.push([k, it[k]]);
   });
-  rest.forEach(([k, v], i) => addRow(tb, 'Weitere Daten: ' + k,
+  rest.forEach(([k, v], i) => addRow(tb, t('l.extra', { k }),
     typeof v === 'string' ? v : JSON.stringify(v, null, 1), { mono: true, pre: true, small: true, sep: i === 0 }));
 }
 
@@ -1072,7 +1355,7 @@ function renderEntry(it, ctx) {
   const tico = el('div', 'tico');
   tico.appendChild(icon(TYPE_ICON[it.type] || 'circle-help'));
   const htext = el('div', 'htext');
-  htext.appendChild(el('div', 'kind', TYPE_NAME[it.type] || ('Typ ' + it.type)));
+  htext.appendChild(el('div', 'kind', typeName(it.type)));
   const h3 = el('h3', '', itemName(it));
   if (it.favorite) h3.appendChild(el('span', 'fav', '★'));
   htext.appendChild(h3);
@@ -1093,48 +1376,42 @@ function renderEntry(it, ctx) {
   }
 
   // Bei sicheren Notizen ist die Notiz der eigentliche Inhalt und bleibt auch im Kompakt-Umfang
-  if (!ctx.compact || it.type === 2) addRow(tb, 'Notizen', it.notes, { pre: true, sep: tb.childNodes.length > 0 });
+  if (!ctx.compact || it.type === 2) addRow(tb, t('l.notes'), it.notes, { pre: true, sep: tb.childNodes.length > 0 });
   renderFields(tb, it.fields);
 
   if (!ctx.compact) {
     renderHistory(tb, it.passwordHistory);
     const meta = [];
-    if (ctx.mode === 'type' && !ctx.standalone) meta.push(['Ordner', folderTitle(it.folderId)]);
+    if (ctx.mode === 'type' && !ctx.standalone) meta.push([t('l.folder'), folderTitle(it.folderId)]);
     if (Array.isArray(it.collectionIds) && it.collectionIds.length) {
-      meta.push(['Sammlungen', it.collectionIds.map(id => state.collections.get(id) || 'unbekannt').join(', ')]);
+      meta.push([t('l.collections'), it.collectionIds.map(id => state.collections.get(id) || t('l.unknown')).join(', ')]);
     }
-    if (it.reprompt === 1) meta.push(['Master-Passwort-Abfrage', 'Ja']);
-    meta.push(['Erstellt', fmtDate(it.creationDate)]);
-    meta.push(['Geändert', fmtDate(it.revisionDate)]);
-    meta.push(['Archiviert', fmtDate(it.archivedDate)]);
-    meta.push(['Gelöscht', fmtDate(it.deletedDate)]);
+    if (it.reprompt === 1) meta.push([t('l.reprompt'), t('l.yes')]);
+    meta.push([t('l.created'), fmtDate(it.creationDate)]);
+    meta.push([t('l.revised'), fmtDate(it.revisionDate)]);
+    meta.push([t('l.archived'), fmtDate(it.archivedDate)]);
+    meta.push([t('l.deleted'), fmtDate(it.deletedDate)]);
     let first = true;
     meta.forEach(([k, v]) => { if (!isEmpty(v)) { addRow(tb, k, v, { sep: first }); first = false; } });
     renderLeftovers(tb, it);
   }
 
-  if (!tb.childNodes.length) addRow(tb, 'Inhalt', 'Keine weiteren Angaben', { force: true });
+  if (!tb.childNodes.length) addRow(tb, t('l.content'), t('l.noContent'), { force: true });
   body.appendChild(table);
   art.appendChild(body);
 
   if (ctx.standalone) {
     const foot = el('div', 'entry-foot');
     const fld = el('span', 'fld');
-    fld.append(icon(folderIcon(it.folderId)), document.createTextNode(folderTitle(it.folderId) + ', Stand ' + today()));
-    foot.appendChild(fld);
-    foot.appendChild(el('span', 'conf', 'Vertraulich'));
+    fld.append(icon(folderIcon(it.folderId)), document.createTextNode(folderTitle(it.folderId) + ', ' + t('doc.asOf', { date: today() })));
+    foot.append(fld, el('span', 'conf', t('doc.confidential')));
     art.appendChild(foot);
   }
   return art;
 }
 
 /* ===== Gruppierung ===== */
-function folderTitle(folderId) {
-  if (!folderId) return 'Ohne Ordner';
-  return state.folders.get(folderId) || 'Unbekannter Ordner';
-}
-
-function typeRank(t) { const i = TYPE_ORDER.indexOf(t); return i === -1 ? 99 : i; }
+function typeRank(tp) { const i = TYPE_ORDER.indexOf(tp); return i === -1 ? 99 : i; }
 
 function buildGroups(items, mode) {
   const groups = new Map();
@@ -1142,12 +1419,13 @@ function buildGroups(items, mode) {
     let key, title, rank;
     if (mode === 'type') {
       key = 't' + it.type;
-      title = TYPE_GROUP[it.type] || ('Unbekannter Typ (' + it.type + ')');
+      title = KNOWN_TYPES.has(it.type) ? t('tgroup.' + it.type) : t('tgroup.x', { t: it.type });
       rank = typeRank(it.type);
     } else {
-      title = folderTitle(it.folderId);
-      key = 'f' + title;
-      rank = title === 'Ohne Ordner' ? 2 : (title === 'Unbekannter Ordner' ? 3 : 1);
+      const fk = folderKey(it.folderId);
+      key = 'f' + fk;
+      title = folderTitleByKey(fk);
+      rank = fk === FOLDER_NONE ? 2 : (fk === FOLDER_UNKNOWN ? 3 : 1);
     }
     const ico = mode === 'type' ? (TYPE_ICON[it.type] || 'circle-help') : folderIcon(it.folderId);
     if (!groups.has(key)) groups.set(key, { title, rank, icon: ico, items: [] });
@@ -1160,7 +1438,7 @@ function buildGroups(items, mode) {
   return list;
 }
 
-/* ===== Optionen lesen ===== */
+/* ===== Optionen ===== */
 function getOptions() {
   return {
     scope: radio('scope'),
@@ -1176,9 +1454,10 @@ function getOptions() {
 function setPageStyle(o) {
   let css;
   if (o.layout === 'sheet') {
-    css = '@page { size: 210mm 297mm; margin: 0; }';
+    const b = PAPER[SHEET[o.paper].base];
+    css = '@page { size: ' + b.w + 'mm ' + b.h + 'mm; margin: 0; }';
   } else {
-    // Maße in mm, weil Chromium/Edge die Namen A6 und A7 nicht kennt und sonst auf Letter zurückfällt
+    // Maße in mm, weil Chromium/Edge die Namen A6, A7 usw. nicht kennt und sonst auf Letter zurückfällt
     const p = PAPER[o.paper];
     const w = o.orient === 'landscape' ? p.h : p.w;
     const h = o.orient === 'landscape' ? p.w : p.h;
@@ -1187,14 +1466,16 @@ function setPageStyle(o) {
   $('pagestyle').textContent = css;
 }
 
-/* Bedienelemente passend zum Format freischalten und erklären */
+/* Bedienelemente passend zum Format freischalten */
 function syncControls(o) {
-  const sheetRadio = document.querySelector('input[name=layout][value=sheet]');
-  sheetRadio.disabled = o.paper === 'A4';
+  const sheetRadio = document.querySelector('input[name="layout"][value="sheet"]');
+  sheetRadio.disabled = !SHEET[o.paper];
   if (sheetRadio.disabled && o.layout === 'sheet') {
-    document.querySelector('input[name=layout][value=direct]').checked = true;
+    document.querySelector('input[name="layout"][value="direct"]').checked = true;
     o.layout = 'direct';
   }
+  const base = SHEET[o.paper] ? SHEET[o.paper].base : (o.paper === 'Letter' || o.paper === '4x6' || o.paper === '3x5' ? 'Letter' : 'A4');
+  $('sheetLabel').textContent = t('layout.sheet', { base });
   $('orientSeg').classList.toggle('hidden', o.layout === 'sheet');
   $('onePerPageRow').classList.toggle('hidden', o.layout === 'sheet');
   $('selectPanel').classList.toggle('hidden', o.scope !== 'selected');
@@ -1214,7 +1495,7 @@ function update() {
 function render(o) {
   const out = $('output');
   out.replaceChildren();
-  out.className = 'fmt-' + o.paper;
+  out.className = PAPER[o.paper].size ? 'size-' + PAPER[o.paper].size : '';
   out.removeAttribute('style');
   $('layoutwarn').replaceChildren();
 
@@ -1223,8 +1504,8 @@ function render(o) {
   if (!items.length) {
     const empty = el('div', 'empty-stage no-print');
     empty.appendChild(el('div', 'rosette'));
-    empty.appendChild(el('h2', '', 'Noch nichts ausgewählt'));
-    empty.appendChild(el('p', '', 'Kreuze links in der Liste die Einträge an, die du drucken möchtest.'));
+    empty.appendChild(el('h2', '', t('empty.selTitle')));
+    empty.appendChild(el('p', '', t('empty.selText')));
     out.appendChild(empty);
     return;
   }
@@ -1241,29 +1522,31 @@ function render(o) {
   out.style.padding = p.margin + 'mm';
 
   const standalone = o.onePerPage;
-  const bigDoc = o.scope === 'all' && (o.paper === 'A4' || o.paper === 'A5') && !standalone;
+  const bigDoc = o.scope === 'all' && BIG_FORMATS.has(o.paper) && !standalone;
 
   if (bigDoc) {
     const head = el('div', 'doc-head');
     head.appendChild(el('div', 'rosette'));
-    const t = el('div');
-    t.appendChild(el('h1', '', 'Passwort-Tresor'));
-    t.appendChild(el('div', 'meta', 'Ausdruck vom ' + new Date().toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' }) +
-      ', ' + items.length + ' Einträge in ' + groups.length + ' Kategorien, gruppiert nach ' + (o.mode === 'type' ? 'Eintragstyp' : 'Ordner')));
-    head.appendChild(t);
-    head.appendChild(el('div', 'stamp', 'VERTRAULICH'));
+    const tt = el('div');
+    tt.appendChild(el('h1', '', t('doc.title')));
+    tt.appendChild(el('div', 'meta', t('doc.meta', {
+      date: new Date().toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short' }),
+      n: items.length, g: groups.length, by: o.mode === 'type' ? t('doc.byType') : t('doc.byFolder')
+    })));
+    head.appendChild(tt);
+    head.appendChild(el('div', 'stamp', t('doc.stamp')));
     out.appendChild(head);
     out.appendChild(el('div', 'band'));
-    out.appendChild(el('p', 'doc-note', 'Dieses Dokument enthält alle Zugangsdaten im Klartext. Verwahre es sicher, etwa im Tresor oder Bankschließfach, und schreddere ältere Ausdrucke.'));
+    out.appendChild(el('p', 'doc-note', t('doc.note')));
 
     const legend = el('div', 'legend');
-    const l1 = el('span'); l1.appendChild(pwNode('012', false)); l1.appendChild(document.createTextNode(' Ziffern'));
-    const l2 = el('span'); l2.appendChild(pwNode('#!%', false)); l2.appendChild(document.createTextNode(' Sonderzeichen'));
-    const l3 = el('span'); l3.appendChild(pwNode(' ', false)); l3.appendChild(document.createTextNode(' Leerzeichen'));
+    const l1 = el('span'); l1.append(pwNode('012', false), document.createTextNode(' ' + t('doc.digits')));
+    const l2 = el('span'); l2.append(pwNode('#!%', false), document.createTextNode(' ' + t('doc.symbols')));
+    const l3 = el('span'); l3.append(pwNode(' ', false), document.createTextNode(' ' + t('doc.spaces')));
     legend.append(l1, l2, l3);
     out.appendChild(legend);
 
-    out.appendChild(el('div', 'toc-title', 'Inhalt'));
+    out.appendChild(el('div', 'toc-title', t('doc.toc')));
     const toc = el('ol', 'toc');
     groups.forEach((g, i) => {
       const li = el('li');
@@ -1276,11 +1559,11 @@ function render(o) {
     out.appendChild(toc);
   } else if (!standalone) {
     const head = el('div', 'doc-head compact');
-    const t = el('div');
-    t.appendChild(el('h1', '', 'Zugangsdaten'));
-    t.appendChild(el('div', 'meta', 'Stand ' + today() + ', ' + items.length + (items.length === 1 ? ' Eintrag' : ' Einträge')));
-    head.appendChild(t);
-    head.appendChild(el('div', 'stamp', 'VERTRAULICH'));
+    const tt = el('div');
+    tt.appendChild(el('h1', '', t('doc.titleCompact')));
+    tt.appendChild(el('div', 'meta', t('doc.asOf', { date: today() }) + ', ' + nEntries(items.length)));
+    head.appendChild(tt);
+    head.appendChild(el('div', 'stamp', t('doc.stamp')));
     out.appendChild(head);
     out.appendChild(el('div', 'band thin'));
   }
@@ -1301,8 +1584,7 @@ function render(o) {
       const seal = el('span', 'seal');
       seal.appendChild(icon(g.icon));
       ttl.append(seal, el('span', '', g.title));
-      h2.appendChild(ttl);
-      h2.appendChild(el('small', '', g.items.length === 1 ? '1 Eintrag' : g.items.length + ' Einträge'));
+      h2.append(ttl, el('small', '', nEntries(g.items.length)));
       sec.appendChild(h2);
       const box = el('div', 'entries' + (twoCols ? '' : ' single'));
       g.items.forEach(it => box.appendChild(renderEntry(it, { mode: o.mode, compact: o.compact, standalone: false })));
@@ -1313,14 +1595,15 @@ function render(o) {
 
   if (bigDoc) {
     const foot = el('div', 'doc-foot');
-    foot.append(el('span', '', 'Erstellt mit Tresor-Ausdruck ' + APP_VERSION + ', lokal und offline'), el('span', '', 'Vertraulich'));
+    foot.append(el('span', '', t('doc.footer', { v: APP_VERSION })), el('span', '', t('doc.confidential')));
     out.appendChild(foot);
   }
 }
 
-/* A4-Bogen mit Karten im Raster und Schnittlinien */
+/* Schneidebogen: Karten im Raster mit Schnittlinien */
 function renderSheets(out, groups, o) {
   const s = SHEET[o.paper];
+  const base = PAPER[s.base];
   const perSheet = s.cols * s.rows;
   const flat = [];
   groups.forEach(g => g.items.forEach(it => flat.push(it)));
@@ -1329,6 +1612,8 @@ function renderSheets(out, groups, o) {
   flat.forEach((it, i) => {
     if (i % perSheet === 0) {
       sheet = el('div', 'sheet');
+      sheet.style.width = base.w + 'mm';
+      sheet.style.height = base.h + 'mm';
       sheet.style.gridTemplateColumns = 'repeat(' + s.cols + ', ' + s.w + 'mm)';
       sheet.style.gridTemplateRows = 'repeat(' + s.rows + ', ' + s.h + 'mm)';
       out.appendChild(sheet);
@@ -1336,7 +1621,7 @@ function renderSheets(out, groups, o) {
     const cell = el('div', 'cell');
     cell.style.fontSize = s.fs + 'pt';
     cell.appendChild(renderEntry(it, { mode: o.mode, compact: o.compact, standalone: true }));
-    cell.appendChild(el('div', 'overflow-mark', 'Gekürzt: größeres Format oder „Kompakt“ wählen'));
+    cell.appendChild(el('div', 'overflow-mark', t('overflow')));
     sheet.appendChild(cell);
   });
   // Restliche Felder des letzten Bogens leer auffüllen, damit das Raster stimmt
@@ -1354,13 +1639,12 @@ function renderSheets(out, groups, o) {
       }
     });
     if (cut.length) {
-      const w = el('div', 'warnbox', cut.length === 1
-        ? '1 Eintrag passt nicht auf die ' + o.paper + '-Karte und würde abgeschnitten:'
-        : cut.length + ' Einträge passen nicht auf die ' + o.paper + '-Karte und würden abgeschnitten:');
+      const fmt = PAPER_NAME[o.paper];
+      const w = el('div', 'warnbox', cut.length === 1 ? t('w.cut1', { fmt }) : t('w.cutN', { n: cut.length, fmt }));
       const ul = el('ul');
       cut.forEach(n => ul.appendChild(el('li', '', n)));
       w.appendChild(ul);
-      w.appendChild(el('div', '', 'Abhilfe: Umfang „Kompakt“ oder ein größeres Format wählen.'));
+      w.appendChild(el('div', '', t('w.cutFix')));
       $('layoutwarn').appendChild(w);
     }
   });
@@ -1383,6 +1667,51 @@ function clearAll() {
   setLocked(true);
 }
 
+/* ===== Sprache ===== */
+function applyLanguage(lang) {
+  LANG = I18N[lang] ? lang : 'en';
+  document.documentElement.lang = LANG;
+  collator = new Intl.Collator(LANG, { sensitivity: 'base', numeric: true });
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
+  document.querySelectorAll('.help-body').forEach(e => {
+    const has = !!document.querySelector('.help-body[data-help="' + LANG + '"]');
+    e.classList.toggle('hidden', e.dataset.help !== (has ? LANG : 'en'));
+  });
+  document.querySelectorAll('#langsw button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === LANG)));
+  document.title = t('app.title');
+  const o = state.data ? getOptions() : null;
+  if (o) { syncControls(o); } else { $('sheetLabel').textContent = t('layout.sheet', { base: 'A4' }); }
+  if (state.data) {
+    renderStatus();
+    renderIconPanel();
+    renderPicklist();
+    update();
+  }
+}
+
+(function buildLangSwitch() {
+  const sw = $('langsw');
+  LANGS.forEach(([code, short, full]) => {
+    const b = el('button', '', short);
+    b.type = 'button';
+    b.dataset.lang = code;
+    b.title = full;
+    b.setAttribute('lang', code);
+    b.addEventListener('click', safe(() => applyLanguage(code)));
+    sw.appendChild(b);
+  });
+})();
+
+/* Standardformat nach Region: USA, Kanada, Mexiko nutzen Letter */
+(function defaultPaper() {
+  const region = String(navigator.language || '').split('-')[1];
+  if (region && ['US', 'CA', 'MX'].includes(region.toUpperCase())) {
+    document.querySelector('input[name="paper"][value="Letter"]').checked = true;
+  }
+})();
+
 /* ===== Ereignisse ===== */
 document.querySelectorAll('.appver').forEach(e => e.textContent = APP_VERSION);
 
@@ -1390,22 +1719,21 @@ function handleFile(file) {
   clearAll();
   loadFile(file).catch(err => {
     clearAll();
-    showError(err instanceof UserError ? err.message : 'Die Datei konnte nicht verarbeitet werden: ' + err.message, err);
+    showError(err instanceof UserError ? err.message : t('err.process', { msg: err.message }), err);
   });
 }
 
 function safe(fn) {
-  return (...a) => { try { fn(...a); } catch (e) { showError('Fehler beim Aufbereiten: ' + e.message, e); } };
+  return (...a) => { try { fn(...a); } catch (e) { showError(t('err.render', { msg: e.message }), e); } };
 }
 
 $('file').addEventListener('change', e => handleFile(e.target.files[0]));
 ['grouping', 'detail', 'onePerPage'].forEach(id => $(id).addEventListener('change', safe(update)));
-document.querySelectorAll('input[name=scope], input[name=layout], input[name=orient]').forEach(r => r.addEventListener('change', safe(update)));
+document.querySelectorAll('input[name="scope"], input[name="layout"], input[name="orient"]').forEach(r => r.addEventListener('change', safe(update)));
 
 // Kleine Formate: standardmäßig ein Eintrag pro Seite (bleibt änderbar)
-document.querySelectorAll('input[name=paper]').forEach(r => r.addEventListener('change', safe(() => {
-  const p = radio('paper');
-  $('onePerPage').checked = (p === 'A6' || p === 'A7');
+document.querySelectorAll('input[name="paper"]').forEach(r => r.addEventListener('change', safe(() => {
+  $('onePerPage').checked = SMALL_FORMATS.has(radio('paper'));
   update();
 })));
 
@@ -1413,19 +1741,21 @@ $('search').addEventListener('input', safe(renderPicklist));
 $('btnSelHits').addEventListener('click', safe(() => { currentHits().forEach(i => state.selected.add(i)); renderPicklist(); update(); }));
 $('btnSelNone').addEventListener('click', safe(() => { state.selected.clear(); renderPicklist(); update(); }));
 $('btnPrint').addEventListener('click', () => window.print());
+$('btnClear').addEventListener('click', clearAll);
 $('btnHelp').addEventListener('click', () => $('help').showModal());
 $('btnHelpClose').addEventListener('click', () => $('help').close());
 // Klick auf den abgedunkelten Hintergrund schließt die Hilfe
 $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });
-$('btnClear').addEventListener('click', clearAll);
 
 const drop = $('drop');
-['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+['dragenter', 'dragover'].forEach(tp => drop.addEventListener(tp, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(tp => drop.addEventListener(tp, e => { e.preventDefault(); drop.classList.remove('over'); }));
 drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
 // Versehentliches Ablegen neben der Zone soll die Datei nicht im Browser öffnen
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => e.preventDefault());
+
+applyLanguage(detectLang());
 </script>
 </body>
 </html>

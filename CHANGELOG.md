@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0 – 06.12.2026
+- Zweisprachig Deutsch/Englisch mit automatischer Erkennung und Umschalter; alle Texte in einem Wörterbuch-Block (`I18N`), weitere Sprachen per Pull Request möglich.
+- Neue Formate US Letter sowie Karteikarten 4×6″ und 3×5″, auch als Letter-Schneidebogen. Standardformat Letter in USA, Kanada und Mexiko.
+- Englische Stichwörter für die Ordner-Symbole.
+- English/German UI with auto-detection and switch; US Letter and 4×6″/3×5″ index cards.
+
 ## 1.4.0 – 06.12.2026
 - Hilfe-Dialog; Erklärtexte aus der Oberfläche in die Hilfe verschoben.
 
