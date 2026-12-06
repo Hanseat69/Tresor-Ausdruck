@@ -1,0 +1,10 @@
+# Niemals echte Tresor-Exporte einchecken
+*.json
+*.csv
+*.zip
+!beispiel/beispiel-export.json
+
+# Ausdrucke und Arbeitsdateien
+*.pdf
+.DS_Store
+Thumbs.db

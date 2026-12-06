@@ -1,0 +1,1431 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Keine Netzwerkzugriffe erlaubt: Die Seite kann technisch nichts senden oder nachladen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Tresor-Ausdruck</title>
+<!--
+  Changelog
+  1.4.0 (06.12.2026) Hilfe-Dialog; Erklärtexte aus der Oberfläche in die Hilfe verschoben.
+  1.3.0 (06.12.2026) Kategorie-Symbole (Lucide 1.88.0, eingebettet): Siegel-Symbol je Kategorie, Symbole im
+                     Inhaltsverzeichnis, auf jedem Eintrag und in der Auswahlliste; Ordner-Symbole werden aus dem
+                     Ordnernamen erkannt und lassen sich anpassen.
+  1.2.0 (06.12.2026) Neue Gestaltung im Stil eines Sicherheitsdrucks (Guilloche, Rosette, Stempel),
+                     Schritt-Bedienung mit maßstäblicher Formatwahl und Papier-Vorschau,
+                     Passwörter mit farbig markierten Ziffern/Sonderzeichen, sichtbaren Leerzeichen und Zeichenanzahl.
+  1.1.0 (06.12.2026) Einzelne Einträge auswählen, Papierformat A4–A7 und Ausrichtung wählbar,
+                     A4-Schneidebogen mit Schnittlinien, Umfang „Kompakt“, ein Eintrag pro Seite,
+                     Warnung wenn ein Eintrag nicht auf seine Karte passt.
+  1.0.1 (06.12.2026) Fehler behoben: Passwortverlauf wurde nicht gedruckt.
+  1.0.0 (06.12.2026) Erste Version: kategorisierter Ausdruck eines Bitwarden-JSON-Exports.
+
+  Symbole: Lucide Icons, lucide-static 1.88.0 (geprüft 06.12.2026, npm), eingebettet, keine Nachladung.
+  ISC License – Copyright (c) 2026 Lucide Icons and Contributors.
+  Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby
+  granted, provided that the above copyright notice and this permission notice appear in all copies.
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING
+  ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL,
+  DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+  WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE
+  USE OR PERFORMANCE OF THIS SOFTWARE.
+  Die Symbole music, server und smartphone stammen aus Feather: MIT License, Copyright (c) 2013-present Cole Bemis.
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+  documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+  to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above
+  copyright notice and this permission notice shall be included in all copies or substantial portions of the
+  Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+-->
+<style id="pagestyle">@page { size: 210mm 297mm; margin: 12mm; }</style>
+<style>
+  :root {
+    --green: #1E4D43;      /* Tresorgrün */
+    --ink: #22385C;        /* Stichtiefdruck-Blau */
+    --seal: #9E1B1B;       /* Siegelrot */
+    --paper: #FFFFFF;
+    --desk: #E3E8E6;       /* Arbeitsfläche hinter dem Papier */
+    --panel: #EEF1EF;
+    --line: #9FB0AB;
+    --line-soft: #D3DCD9;
+    --text: #1A1F1E;
+    --muted: #5B6966;
+    --warn: #8A5A00;
+    --f-display: "Bahnschrift", "DIN Alternate", "D-DIN", "Arial Narrow", "Segoe UI", sans-serif;
+    --f-text: "Segoe UI", system-ui, sans-serif;
+    --f-mono: "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--desk); }
+  body { margin: 0; font-family: var(--f-text); color: var(--text); font-size: 14px; line-height: 1.4;
+         -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* ============ Arbeitsoberfläche ============ */
+  .app { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: 100vh; }
+  .controls { background: var(--panel); border-right: 1px solid var(--line); padding: 0 0 28px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .brand { position: relative; padding: 20px 18px 16px 22px; background: var(--green); color: #fff; overflow: hidden; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .brand::before { content: ""; position: absolute; inset: 0; background: var(--band-light) repeat-x center / auto 100%; opacity: .18; }
+  .brand > * { position: relative; }
+  .brand h1 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 26px; letter-spacing: .01em; margin: 0; line-height: 1.1; }
+  .brand p { margin: 4px 0 0; font-family: var(--f-display); font-size: 12.5px; opacity: .75; }
+  .helpbtn { font: inherit; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; font-size: 14px; color: #fff; background: rgba(255,255,255,.08);
+             border: 1.5px solid rgba(255,255,255,.75); border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+  .helpbtn:hover { background: rgba(255,255,255,.2); }
+  .helpbtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+  /* Hilfe-Dialog */
+  dialog#help { width: min(680px, calc(100% - 24px)); max-height: calc(100vh - 48px); padding: 0; border: none; border-radius: 6px;
+                box-shadow: 0 20px 60px rgba(10,30,25,.35); color: var(--text); overflow: hidden; }
+  dialog#help[open] { display: flex; flex-direction: column; }
+  dialog#help::backdrop { background: rgba(20,35,32,.55); }
+  .help-head { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: var(--green); color: #fff; overflow: hidden; }
+  .help-head::before { content: ""; position: absolute; inset: 0; background: var(--band-light) repeat-x center / auto 100%; opacity: .15; }
+  .help-head > * { position: relative; }
+  .help-head h2 { margin: 0; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; font-size: 22px; }
+  .closebtn { font: inherit; font-size: 13px; color: #fff; background: none; border: 1.5px solid rgba(255,255,255,.75); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .closebtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .help-body { padding: 4px 22px 18px; overflow-y: auto; line-height: 1.5; }
+  .help-body h3 { font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--green); font-size: 16.5px; margin: 18px 0 6px; }
+  .help-body p, .help-body li { max-width: 72ch; }
+  .help-body ul, .help-body ol { padding-left: 20px; margin: 0; }
+  .help-body li { margin-bottom: 4px; }
+  .helptable { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: 13.5px; }
+  .helptable th { text-align: left; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--muted); border-bottom: 1.5px solid var(--green); padding: 4px 8px 4px 0; }
+  .helptable td { border-bottom: 1px solid var(--line-soft); padding: 4px 8px 4px 0; }
+  .help-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 12.5px; color: var(--muted); }
+
+  .step { padding: 18px 22px 4px; border-bottom: 1px solid var(--line-soft); }
+  .step h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 17px; color: var(--green); }
+  .step h2 .n { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--green); display: grid; place-items: center; font-size: 13px; }
+  .step.locked { opacity: .4; pointer-events: none; }
+  .field { display: block; margin: 0 0 12px; }
+  .field > span { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  select, input[type=search] { width: 100%; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--text); }
+  input[type=checkbox], input[type=radio] { accent-color: var(--green); }
+  .check { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+
+  .drop { display: block; border: 1.5px dashed var(--line); border-radius: 6px; padding: 18px 14px; text-align: center; background: #fff; cursor: pointer; margin-bottom: 12px; }
+  .drop strong { display: block; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; color: var(--ink); }
+  .drop small { color: var(--muted); }
+  .drop.over { border-color: var(--green); background: #F2F7F5; }
+  .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .drop:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 12px; background: #fff; }
+  .seg label { position: relative; text-align: center; padding: 7px 6px; cursor: pointer; font-size: 13px; }
+  .seg label + label { border-left: 1px solid var(--line); }
+  .seg input { position: absolute; opacity: 0; }
+  .seg label:has(input:checked) { background: var(--green); color: #fff; }
+  .seg label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: -3px; }
+  .seg label:has(input:disabled) { opacity: .4; cursor: default; }
+
+  /* Papierformate als maßstäbliche Blätter */
+  .papers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-items: end; margin-bottom: 12px; }
+  .papers label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; padding: 8px 4px 6px; border-radius: 4px; cursor: pointer; height: 96px; }
+  .papers input { position: absolute; opacity: 0; }
+  .papers .sheetico { background: #fff; border: 1px solid var(--line); box-shadow: 1px 1px 0 var(--line-soft); }
+  .papers .name { font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); }
+  .papers label:has(input:checked) { background: #fff; outline: 1.5px solid var(--green); }
+  .papers label:has(input:checked) .sheetico { border-color: var(--green); background: #E7F0EC; }
+  .papers label:has(input:checked) .name { color: var(--green); font-weight: 600; }
+  .papers label:has(input:focus-visible) { outline: 2px solid var(--ink); }
+
+  .picklist { max-height: 250px; overflow-y: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; margin: 8px 0 8px; }
+  .picklist label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 5px 9px; border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+  .picklist label:hover { background: #F4F8F6; }
+  .picklist input { grid-row: span 2; margin-top: 3px; }
+  .picklist .nm { font-weight: 600; overflow-wrap: anywhere; }
+  .picklist .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .linkbtns { display: flex; gap: 14px; margin-bottom: 12px; }
+  .linkbtn { background: none; border: none; padding: 0; color: var(--ink); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font: inherit; font-size: 13px; }
+
+  .btn { font: inherit; font-family: var(--f-display); font-stretch: 87.5%; font-size: 16px; font-weight: 600; padding: 10px 16px; border-radius: 4px; border: 1px solid var(--green); cursor: pointer; }
+  .btn.primary { background: var(--green); color: #fff; width: 100%; }
+  .btn.primary:hover { background: #163C34; }
+  .btn.quiet { background: transparent; color: var(--seal); border-color: transparent; padding: 8px 0; font-size: 14px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+
+  .note { font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+  .ok { color: var(--green); font-weight: 600; margin-bottom: 6px; }
+  .warnbox { border-left: 3px solid var(--warn); background: #FBF5E8; padding: 7px 10px; font-size: 12.5px; color: #5E3E00; margin: 0 0 12px; }
+  .warnbox ul { margin: 4px 0 0 16px; padding: 0; }
+  .hidden { display: none !important; }
+
+  /* Fehlerleiste */
+  #errorbar { display: none; position: fixed; left: 50%; transform: translateX(-50%); top: 14px; z-index: 50; max-width: 620px; width: calc(100% - 28px);
+              background: #fff; border: 1px solid var(--seal); border-left: 5px solid var(--seal); border-radius: 4px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(30,40,40,.25); }
+  #errorbar.show { display: block; }
+  #errorbar .msg { font-weight: 600; color: var(--seal); margin-bottom: 8px; white-space: pre-wrap; }
+  #errorbar button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; margin-right: 6px; }
+
+  /* Vorschau: Papier auf der Arbeitsfläche */
+  .stage { padding: 32px 24px 60px; overflow-x: auto; }
+  .empty-stage { max-width: 440px; margin: 12vh auto 0; text-align: center; color: var(--muted); }
+  .empty-stage .rosette { width: 150px; height: 150px; margin: 0 auto 18px; background: var(--rosette) center / contain no-repeat; opacity: .55; }
+  .empty-stage h2 { font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--green); font-size: 22px; margin: 0 0 8px; }
+  #output.paper { background: var(--paper); margin: 0 auto; box-shadow: 0 1px 2px rgba(20,40,35,.18), 0 10px 30px rgba(20,40,35,.12); }
+
+  /* ============ Druckbild ============ */
+  #output { font-size: 13px; }
+  .doc-head { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding-bottom: 10px; }
+  .doc-head .rosette { width: 21mm; height: 21mm; background: var(--rosette) center / contain no-repeat; }
+  .doc-head h1 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 2.1em; line-height: 1; margin: 0; color: var(--green); }
+  .doc-head .meta { margin-top: 5px; color: var(--muted); font-size: .9em; }
+  .stamp { transform: rotate(-7deg); border: 2px solid var(--seal); outline: 1px solid var(--seal); outline-offset: 2px; color: var(--seal);
+           font-family: var(--f-display); font-weight: 700; font-size: 1.35em; letter-spacing: .08em; padding: 3px 10px; border-radius: 3px; white-space: nowrap; }
+  .band { height: 8mm; background: var(--band) repeat-x center / auto 100%; border-top: 1.2pt solid var(--green); border-bottom: 1.2pt solid var(--green); margin-bottom: 4mm; }
+  .doc-note { font-size: .88em; color: var(--muted); margin: 0 0 5mm; max-width: 80ch; }
+  .doc-head.compact { grid-template-columns: 1fr auto; padding-bottom: 6px; }
+  .doc-head.compact h1 { font-size: 1.4em; }
+  .doc-head.compact .stamp { font-size: 1em; }
+  .band.thin { height: 4mm; }
+
+  .toc { margin: 0 0 6mm; padding: 0; list-style: none; columns: 2; column-gap: 10mm; }
+  .toc li { break-inside: avoid; display: flex; gap: 6px; align-items: baseline; padding: 2px 0; }
+  .toc a { color: inherit; text-decoration: none; }
+  .toc .dots { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-3px); }
+  .toc .cnt { font-family: var(--f-display); color: var(--muted); }
+  .toc-title { font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--green); font-size: 1.15em; margin: 0 0 2mm; }
+
+  .group { margin-top: 5mm; }
+  .group > h2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 3mm; padding-bottom: 3px;
+                font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 1.35em; color: var(--green);
+                border-bottom: 1.5pt solid var(--green); box-shadow: 0 2px 0 -1px #fff, 0 3px 0 -1px var(--green);
+                break-after: avoid; page-break-after: avoid; }
+  .group > h2 small { font-size: .62em; font-weight: 400; color: var(--muted); }
+
+  /* Zweispaltig als Raster: Spalten-Layout (columns) zerreißt Karten oder ignoriert Seitenumbrüche in Chromium */
+  .entries { display: grid; grid-template-columns: 1fr 1fr; column-gap: 5mm; align-items: start; }
+  .entries.single { display: block; }
+  .entry { break-inside: avoid; page-break-inside: avoid; border: .75pt solid var(--line); border-radius: 3px; margin: 0 0 4mm; width: 100%; display: block; background: #fff; overflow: hidden; }
+  .entries.onepage .entry { display: block; break-after: page; page-break-after: always; break-inside: auto; }
+  .entries.onepage .entry:last-child { break-after: auto; page-break-after: auto; }
+  .entry-band { height: 2.6mm; background: var(--band) repeat-x left center / auto 100%; border-bottom: .75pt solid var(--line); }
+  .entry header { padding: 5px 8px 5px; border-bottom: .5pt solid var(--line-soft); }
+  .entry .kind { font-family: var(--f-display); font-stretch: 87.5%; font-size: .8em; color: var(--green); }
+  .entry h3 { font-family: var(--f-display); font-weight: 600; font-stretch: 87.5%; font-size: 1.2em; line-height: 1.15; margin: 1px 0 0; overflow-wrap: anywhere; color: var(--ink); }
+  .entry h3 .fav { color: #B8860B; font-size: .85em; margin-left: 4px; }
+  .entry .body { padding: 4px 8px 6px; }
+
+  table.kv { width: 100%; border-collapse: collapse; }
+  table.kv th { text-align: left; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 400; color: var(--muted); width: 31%; vertical-align: top; padding: 2px 6px 2px 0; font-size: .88em; }
+  table.kv td { vertical-align: top; padding: 2px 0; overflow-wrap: anywhere; }
+  table.kv tr.sep th, table.kv tr.sep td { border-top: .5pt dashed var(--line-soft); padding-top: 4px; }
+  table.kv tr.secret td { background: #F1F5F3; border-left: 2pt solid var(--green); padding: 3px 6px; }
+  .mono { font-family: var(--f-mono); }
+  .pw { font-family: var(--f-mono); font-weight: 700; font-size: 1.12em; letter-spacing: .07em; color: var(--text); }
+  .pw .d { color: var(--ink); }                      /* Ziffern */
+  .pw .s { color: var(--seal); }                     /* Sonderzeichen */
+  .pw .sp { color: var(--muted); font-weight: 400; } /* sichtbares Leerzeichen */
+  .pwlen { display: block; font-size: .78em; color: var(--muted); font-family: var(--f-text); font-weight: 400; letter-spacing: 0; }
+  .hist div { margin-bottom: 1px; }
+  .hist .when { color: var(--muted); font-size: .85em; margin-left: 6px; }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+  pre.mono.small { font-family: var(--f-mono); font-size: .78em; }
+  .entry-foot { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-top: .5pt solid var(--line-soft); font-size: .72em; color: var(--muted); }
+  .entry-foot .conf { color: var(--seal); font-weight: 600; }
+  .doc-foot { margin-top: 6mm; padding-top: 2mm; border-top: .5pt solid var(--line); font-size: .8em; color: var(--muted); display: flex; justify-content: space-between; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .85em; color: var(--muted); margin: -2mm 0 5mm; }
+  .legend .pw { font-size: 1em; }
+
+  /* ===== Symbole ===== */
+  svg.ico { width: 1em; height: 1em; flex: none; stroke-width: 1.75; vertical-align: -0.14em; }
+  .seal { flex: none; width: 10.5mm; height: 10.5mm; border-radius: 50%; display: grid; place-items: center; color: var(--green);
+          border: 1.2pt solid var(--green); box-shadow: inset 0 0 0 1.4pt #fff, inset 0 0 0 1.9pt var(--green); background: #fff; }
+  .seal svg.ico { width: 5.2mm; height: 5.2mm; stroke-width: 1.6; }
+  .group > h2 .ttl { display: flex; align-items: center; gap: 3mm; }
+  .toc li svg.ico { color: var(--green); width: 1.05em; height: 1.05em; margin-right: 2px; }
+  .entry header { display: flex; gap: 7px; align-items: center; }
+  .entry .tico { flex: none; width: 2.1em; height: 2.1em; border-radius: 4px; display: grid; place-items: center; background: #E7F0EC; color: var(--green); border: .5pt solid #C5D6CF; }
+  .entry .tico svg.ico { width: 1.25em; height: 1.25em; }
+  .entry .htext { min-width: 0; }
+  .entry-foot .fld { display: inline-flex; align-items: center; gap: 3px; }
+  .picklist .nm { display: flex; align-items: center; gap: 6px; }
+  .picklist .nm svg.ico { color: var(--green); }
+  .picklist .sub { padding-left: 20px; }
+
+  details.icons { margin: 0 0 12px; }
+  details.icons summary { cursor: pointer; color: var(--ink); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+  .iconrows { margin-top: 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .iconrow { display: grid; grid-template-columns: 26px 1fr 150px; gap: 8px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line-soft); }
+  .iconrow:last-child { border-bottom: none; }
+  .iconrow .pv { color: var(--green); display: grid; place-items: center; }
+  .iconrow .pv svg.ico { width: 20px; height: 20px; }
+  .iconrow span { font-size: 13px; overflow-wrap: anywhere; }
+  .iconrow select { padding: 4px 6px; font-size: 12.5px; }
+
+  /* Kleine Formate */
+  .fmt-A6 .pw, .fmt-A7 .pw { font-size: 1.25em; }
+  .fmt-A7 table.kv th { width: 29%; }
+
+  /* A4-Schneidebogen */
+  .sheet { width: 210mm; height: 297mm; display: grid; background: #fff; margin: 0 auto 14px; overflow: hidden; position: relative;
+           box-shadow: 0 1px 2px rgba(20,40,35,.18), 0 10px 30px rgba(20,40,35,.12); break-after: page; page-break-after: always; }
+  .sheet:last-child { break-after: auto; page-break-after: auto; }
+  .cell { position: relative; overflow: hidden; outline: .25mm dashed #7F928D; outline-offset: -.125mm; padding: 5mm; line-height: 1.3; }
+  .cell::after { content: "✂"; position: absolute; top: -1.6mm; left: 3mm; font-size: 9pt; color: #7F928D; background: #fff; padding: 0 1mm; line-height: 1; }
+  .cell .entry { border: .75pt solid var(--line); margin: 0; display: block; }
+  .cell.empty { outline-color: #E2E8E6; }
+  .cell.empty::after { display: none; }
+  .cell .overflow-mark { display: none; position: absolute; left: 5mm; right: 5mm; bottom: 5mm; background: var(--seal); color: #fff; font-weight: 700; font-size: 7pt; text-align: center; padding: 1mm; border-radius: 2px; }
+  .cell.overflow .overflow-mark { display: block; }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .controls { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+    .stage { padding: 18px 10px 40px; }
+  }
+  @media (max-width: 720px) { .toc { columns: auto; } .entries { grid-template-columns: 1fr; } }
+
+  @media print {
+    html, body { background: #fff; }
+    .no-print { display: none !important; }
+    .app { display: block; }
+    .stage { padding: 0; overflow: visible; }
+    #output, #output.paper { width: auto !important; padding: 0 !important; margin: 0; box-shadow: none; font-size: 9pt; }
+    #output.fmt-A6 { font-size: 8.5pt; }
+    #output.fmt-A7 { font-size: 7.5pt; }
+    .sheet { margin: 0; box-shadow: none; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="errorbar" class="no-print" role="alert">
+  <div class="msg" id="errormsg"></div>
+  <button type="button" id="btnCopyErr">Details kopieren</button>
+  <button type="button" id="btnCloseErr">Schließen</button>
+</div>
+
+<div class="app">
+  <aside class="controls no-print">
+    <div class="brand">
+      <div>
+        <h1>Tresor-Ausdruck</h1>
+        <p>Version <span class="appver"></span></p>
+      </div>
+      <button type="button" class="helpbtn" id="btnHelp" aria-haspopup="dialog">Hilfe</button>
+    </div>
+
+    <section class="step" id="stepLoad">
+      <h2><span class="n">1</span>Export laden</h2>
+      <label class="drop" id="drop">
+        <strong>JSON-Datei hierher ziehen</strong>
+        <small>oder klicken, um sie auszuwählen</small>
+        <input type="file" id="file" accept=".json,application/json">
+      </label>
+      <div id="status"></div>
+    </section>
+
+    <section class="step locked" id="stepSelect">
+      <h2><span class="n">2</span>Einträge wählen</h2>
+      <div class="seg">
+        <label><input type="radio" name="scope" value="all" checked>Alle</label>
+        <label><input type="radio" name="scope" value="selected">Ausgewählte (<span id="selCount">0</span>)</label>
+      </div>
+      <div id="selectPanel" class="hidden">
+        <input type="search" id="search" placeholder="Name, Benutzer, Website, Ordner">
+        <div class="picklist" id="picklist"></div>
+        <div class="linkbtns">
+          <button type="button" class="linkbtn" id="btnSelHits">Alle Treffer auswählen</button>
+          <button type="button" class="linkbtn" id="btnSelNone">Auswahl leeren</button>
+        </div>
+      </div>
+      <label class="field"><span>Gruppieren nach</span>
+        <select id="grouping">
+          <option value="folder">Ordner</option>
+          <option value="type">Eintragstyp</option>
+        </select>
+      </label>
+      <details class="icons" id="iconPanel">
+        <summary>Symbole der Ordner anpassen</summary>
+        <div class="iconrows" id="iconrows"></div>
+      </details>
+      <label class="field"><span>Umfang</span>
+        <select id="detail">
+          <option value="full">Vollständig</option>
+          <option value="compact">Kompakt</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="step locked" id="stepFormat">
+      <h2><span class="n">3</span>Format</h2>
+      <div class="papers" role="radiogroup" aria-label="Papierformat">
+        <label><input type="radio" name="paper" value="A4" checked><span class="sheetico" style="width:42px;height:59px"></span><span class="name">A4</span></label>
+        <label><input type="radio" name="paper" value="A5"><span class="sheetico" style="width:30px;height:42px"></span><span class="name">A5</span></label>
+        <label><input type="radio" name="paper" value="A6"><span class="sheetico" style="width:21px;height:30px"></span><span class="name">A6</span></label>
+        <label><input type="radio" name="paper" value="A7"><span class="sheetico" style="width:15px;height:21px"></span><span class="name">A7</span></label>
+      </div>
+      <div class="seg">
+        <label><input type="radio" name="layout" value="direct" checked>Eigenes Papier</label>
+        <label><input type="radio" name="layout" value="sheet">A4-Schneidebogen</label>
+      </div>
+      <div class="seg" id="orientSeg">
+        <label><input type="radio" name="orient" value="portrait" checked>Hochformat</label>
+        <label><input type="radio" name="orient" value="landscape">Querformat</label>
+      </div>
+      <label class="check" id="onePerPageRow"><input type="checkbox" id="onePerPage"> Jeder Eintrag auf eigener Seite</label>
+      <div id="layoutwarn"></div>
+    </section>
+
+    <section class="step locked" id="stepPrint">
+      <h2><span class="n">4</span>Drucken</h2>
+      <button type="button" class="btn primary" id="btnPrint" disabled>Drucken</button>
+      <button type="button" class="btn quiet" id="btnClear">Daten aus der Seite entfernen</button>
+    </section>
+  </aside>
+
+  <dialog id="help" class="no-print" aria-labelledby="helpTitle">
+    <div class="help-head">
+      <h2 id="helpTitle">Hilfe</h2>
+      <button type="button" class="closebtn" id="btnHelpClose" aria-label="Hilfe schließen">Schließen</button>
+    </div>
+    <div class="help-body">
+      <h3>Wofür ist das Tool?</h3>
+      <p>Es druckt deinen Bitwarden- oder Vaultwarden-Tresor als Papier-Sicherung aus: alles nach Kategorien geordnet oder einzelne Einträge als kleine Karte.</p>
+
+      <h3>Export in Bitwarden erstellen</h3>
+      <ol>
+        <li>Im Web-Tresor oder in der Desktop-App „Werkzeuge“ bzw. „Datei“ öffnen und „Tresor exportieren“ wählen.</li>
+        <li>Als Format „.json“ wählen. Verschlüsselte Exporte („.json (Encrypted)“) kann das Tool nicht lesen.</li>
+        <li>Die Datei links in Schritt 1 hineinziehen.</li>
+      </ol>
+
+      <h3>Sicherheit</h3>
+      <ul>
+        <li>Das Tool läuft komplett in dieser Datei. Es lädt nichts nach und sendet nichts; Netzwerkzugriffe sind technisch gesperrt.</li>
+        <li>Die Daten liegen nur im Arbeitsspeicher. Schließen der Seite oder „Daten aus der Seite entfernen“ löscht sie.</li>
+        <li>Nutze die Datei lokal von deinem Rechner, nicht von einer fremden Webseite.</li>
+        <li>Lösche die Exportdatei nach dem Drucken, auch aus Downloads und Papierkorb.</li>
+        <li>Verwahre den Ausdruck wie Bargeld: im Tresor oder Bankschließfach. Alte Ausdrucke schreddern.</li>
+      </ul>
+
+      <h3>Einträge wählen</h3>
+      <ul>
+        <li><b>Alle</b> druckt den ganzen Tresor mit Inhaltsverzeichnis.</li>
+        <li><b>Ausgewählte</b> öffnet eine Liste mit Suche. Kreuze die gewünschten Einträge an.</li>
+        <li><b>Gruppieren nach</b> sortiert nach deinen Ordnern oder nach Eintragstyp.</li>
+        <li><b>Umfang Kompakt</b> lässt Notizen, frühere Passwörter und Metadaten weg. Gut für kleine Karten.</li>
+        <li><b>Symbole der Ordner</b> werden aus dem Ordnernamen erkannt. Passt eines nicht, kannst du es ändern.</li>
+      </ul>
+
+      <h3>Formate</h3>
+      <table class="helptable">
+        <thead><tr><th>Format</th><th>Eigenes Papier</th><th>A4-Schneidebogen</th></tr></thead>
+        <tbody>
+          <tr><td>A4</td><td>normales Druckerpapier</td><td>nicht nötig</td></tr>
+          <tr><td>A5</td><td>A5-Papier im Druckdialog wählen</td><td>2 Karten pro Bogen</td></tr>
+          <tr><td>A6</td><td>A6-Papier oder Karteikarte</td><td>4 Karten pro Bogen</td></tr>
+          <tr><td>A7</td><td>A7-Papier, selten im Drucker</td><td>8 Karten pro Bogen</td></tr>
+        </tbody>
+      </table>
+      <p>Zieht dein Drucker kein kleines Papier ein, nimm den <b>A4-Schneidebogen</b> und schneide entlang der gestrichelten Linien. Die äußeren Linien druckt nicht jeder Drucker bis zum Rand. Passt ein Eintrag nicht auf seine Karte, erscheint eine Warnung; dann hilft „Kompakt“ oder ein größeres Format.</p>
+
+      <h3>Passwörter lesen</h3>
+      <p><span class="pw"><span class="d">012</span></span> Ziffern sind blau, <span class="pw"><span class="s">#!%</span></span> Sonderzeichen rot, <span class="pw"><span class="sp">␣</span></span> steht für ein Leerzeichen. Unter jedem Passwort steht die Zeichenanzahl. Die Schrift unterscheidet 0 und O sowie l, 1 und I deutlich.</p>
+
+      <h3>Einstellungen im Druckdialog</h3>
+      <ul>
+        <li>Skalierung <b>100 %</b>, nicht „An Seite anpassen“, sonst stimmen die Kartenmaße nicht.</li>
+        <li><b>Kopf- und Fußzeilen</b> aus, sonst steht der Dateipfad auf jeder Seite.</li>
+        <li>Unter „Weitere Einstellungen“ <b>Hintergrundgrafiken</b> an, damit Muster und Hinterlegungen mitgedruckt werden.</li>
+        <li>Bei A5 bis A7 auf eigenem Papier dieselbe Papiergröße wählen oder „Als PDF speichern“.</li>
+      </ul>
+
+      <h3>Was wird nicht gedruckt?</h3>
+      <p>Private Schlüssel von Passkeys, weil man sie vom Papier nicht nutzen kann. Unbekannte Felder aus neueren Bitwarden-Versionen erscheinen als „Weitere Daten“, damit nichts verloren geht.</p>
+
+      <p class="help-foot">Tresor-Ausdruck <span class="appver"></span>. Symbole: Lucide Icons (ISC-Lizenz). Nicht mit Bitwarden Inc. verbunden.</p>
+    </div>
+  </dialog>
+
+  <main class="stage">
+    <div class="empty-stage no-print" id="emptyStage">
+      <div class="rosette"></div>
+      <h2>Noch kein Export geladen</h2>
+      <p>Lade links deinen Bitwarden-Export. Hier erscheint dann die Vorschau, so wie sie aufs Papier kommt.</p>
+    </div>
+    <div id="output"></div>
+  </main>
+</div>
+
+<script>
+'use strict';
+
+/* ===== Version: einzige Quelle ===== */
+const APP_VERSION = '1.4.0';
+
+/* ===== Fehleranzeige (Pflicht-Standard: sichtbare Fehler) ===== */
+let lastErrorDetails = '';
+
+class UserError extends Error {
+  constructor(message, cause) { super(message); this.name = 'UserError'; this.cause = cause; }
+}
+
+function showError(userMessage, err) {
+  const tech = err ? (err.stack || String(err)) + (err.cause ? '\nUrsache: ' + (err.cause.stack || String(err.cause)) : '') : '';
+  lastErrorDetails = 'Tresor-Ausdruck v' + APP_VERSION + '\nZeit: ' + new Date().toISOString() +
+    '\nMeldung: ' + userMessage + (tech ? '\nTechnisch: ' + tech : '');
+  document.getElementById('errormsg').textContent = userMessage;
+  document.getElementById('errorbar').classList.add('show');
+}
+
+window.addEventListener('error', e => showError('Unerwarteter Fehler: ' + (e.message || 'unbekannt'), e.error || e.message));
+window.addEventListener('unhandledrejection', e => showError('Unerwarteter Fehler: ' + ((e.reason && e.reason.message) || e.reason), e.reason));
+
+document.getElementById('btnCloseErr').addEventListener('click', () => document.getElementById('errorbar').classList.remove('show'));
+document.getElementById('btnCopyErr').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(lastErrorDetails);
+  } catch (_) {
+    // Fallback, falls die Zwischenablage-API bei file:// nicht erlaubt ist
+    const ta = document.createElement('textarea');
+    ta.value = lastErrorDetails; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove();
+    if (!ok) { alert(lastErrorDetails); }
+  }
+});
+
+/* ===== Sicherheitsdruck-Muster (Guilloche, Rosette) – im Code berechnet, keine externen Bilder ===== */
+function svgUrl(svg) { return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")'; }
+
+function guillocheBand(color, strokeW) {
+  const w = 480, h = 40, n = 9, paths = [];
+  for (let i = 0; i < n; i++) {
+    const ph = i * 2 * Math.PI / n;
+    let d = '';
+    for (let x = 0; x <= w; x += 1.5) {
+      const t = x / w * 2 * Math.PI;
+      const y = h / 2 + h * 0.44 * Math.sin(t * 8 + ph) * (0.6 + 0.4 * Math.cos(t * 2 + ph * 0.5));
+      d += (x === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(2);
+    }
+    paths.push('<path d="' + d + '"/>');
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h +
+    '" preserveAspectRatio="none"><g fill="none" stroke="' + color + '" stroke-width="' + strokeW + '">' + paths.join('') + '</g></svg>';
+}
+
+function rosette(colorA, colorB) {
+  // Epitrochoiden in mehreren Lagen – das klassische Banknoten-Ornament
+  const layers = [[60, 12, 26, colorA, 0.55], [60, 12, 14, colorB, 0.45], [48, 8, 30, colorA, 0.35]];
+  const out = [];
+  layers.forEach(([R, r, dd, col, sw]) => {
+    let d = '';
+    const steps = 1400;
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps * 2 * Math.PI;
+      const x = (R + r) * Math.cos(t) - dd * Math.cos((R + r) / r * t);
+      const y = (R + r) * Math.sin(t) - dd * Math.sin((R + r) / r * t);
+      d += (k === 0 ? 'M' : 'L') + (x + 100).toFixed(2) + ' ' + (y + 100).toFixed(2);
+    }
+    out.push('<path d="' + d + 'Z" fill="none" stroke="' + col + '" stroke-width="' + sw + '"/>');
+  });
+  out.push('<circle cx="100" cy="100" r="96" fill="none" stroke="' + colorA + '" stroke-width="1"/>');
+  out.push('<circle cx="100" cy="100" r="92" fill="none" stroke="' + colorA + '" stroke-width=".4"/>');
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' + out.join('') + '</svg>';
+}
+
+(function initPatterns() {
+  const root = document.documentElement.style;
+  root.setProperty('--band', svgUrl(guillocheBand('#1E4D43', 0.45)));
+  root.setProperty('--band-light', svgUrl(guillocheBand('#FFFFFF', 0.8)));
+  root.setProperty('--rosette', svgUrl(rosette('#1E4D43', '#22385C')));
+})();
+
+/* ===== Symbole (Lucide 1.88.0, eingebettet; Lizenz siehe Kopfkommentar) ===== */
+const ICONS = {
+  "key-round": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />",
+  "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" /><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" /><path d=\"M6 14h2\" />",
+  "id-card": "<path d=\"M13 19a4 4 0 0 0-8 0\" /><path d=\"M16 10h2\" /><path d=\"M16 14h2\" /><circle cx=\"9\" cy=\"12\" r=\"3\" /><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\" />",
+  "notebook-pen": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\" /><path d=\"M2 6h4\" /><path d=\"M2 10h4\" /><path d=\"M2 14h4\" /><path d=\"M2 18h4\" /><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\" />",
+  "square-terminal": "<path d=\"m7 11 2-2-2-2\" /><path d=\"M11 13h4\" /><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" />",
+  "circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\" /><path d=\"M12 17h.01\" />",
+  "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />",
+  "folder-x": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" /><path d=\"m9.5 10.5 5 5\" /><path d=\"m14.5 10.5-5 5\" />",
+  "landmark": "<path d=\"M10 18v-7\" /><path d=\"M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z\" /><path d=\"M14 18v-7\" /><path d=\"M18 18v-7\" /><path d=\"M3 22h18\" /><path d=\"M6 18v-7\" />",
+  "piggy-bank": "<path d=\"M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z\" /><path d=\"M16 10h.01\" /><path d=\"M2 8v1a2 2 0 0 0 2 2h1\" />",
+  "bitcoin": "<path d=\"M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727\" />",
+  "briefcase-business": "<path d=\"M12 12h.01\" /><path d=\"M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2\" /><path d=\"M22 13a18.15 18.15 0 0 1-20 0\" /><rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\" />",
+  "shopping-cart": "<path d=\"m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18\" /><path d=\"M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25\" /><circle cx=\"18\" cy=\"20\" r=\"2\" /><circle cx=\"8\" cy=\"20\" r=\"2\" />",
+  "package": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /><path d=\"M12 22V12\" /><polyline points=\"3.29 7 12 12 20.71 7\" /><path d=\"m7.5 4.27 9 5.15\" />",
+  "mail": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\" /><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\" />",
+  "message-circle": "<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\" />",
+  "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /><path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /><circle cx=\"9\" cy=\"7\" r=\"4\" />",
+  "clapperboard": "<path d=\"m12.296 3.464 3.02 3.956\" /><path d=\"M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z\" /><path d=\"M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" /><path d=\"m6.18 5.276 3.1 3.899\" />",
+  "tv": "<path d=\"m17 2-5 5-5-5\" /><rect width=\"20\" height=\"15\" x=\"2\" y=\"7\" rx=\"2\" />",
+  "music": "<path d=\"M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19\" /><circle cx=\"18\" cy=\"16\" r=\"3\" /><circle cx=\"6\" cy=\"19\" r=\"3\" />",
+  "gamepad-2": "<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\" /><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\" /><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\" /><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\" /><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5\" />",
+  "building-2": "<path d=\"M10 12h4\" /><path d=\"M10 8h4\" /><path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /><path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\" /><path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\" />",
+  "receipt-text": "<path d=\"M13 16H8\" /><path d=\"M14 8H8\" /><path d=\"M16 12H8\" /><path d=\"M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z\" />",
+  "scale": "<path d=\"M12 3v18\" /><path d=\"m19 8 3 8a5 5 0 0 1-6 0zV7\" /><path d=\"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1\" /><path d=\"m5 8 3 8a5 5 0 0 1-6 0zV7\" /><path d=\"M7 21h10\" />",
+  "heart-pulse": "<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\" /><path d=\"M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27\" />",
+  "shield-check": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\" /><path d=\"m9 12 2 2 4-4\" />",
+  "plane": "<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2\" />",
+  "train-front": "<path d=\"M8 3.1V7a4 4 0 0 0 8 0V3.1\" /><path d=\"m9 15-1-1\" /><path d=\"m15 15 1-1\" /><path d=\"M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z\" /><path d=\"m8 19-2 3\" /><path d=\"m16 19 2 3\" />",
+  "car": "<path d=\"M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2\" /><circle cx=\"7\" cy=\"17\" r=\"2\" /><path d=\"M9 17h6\" /><circle cx=\"17\" cy=\"17\" r=\"2\" />",
+  "motorbike": "<path d=\"m18 14-1-3\" /><path d=\"m3 9 6 2a2 2 0 0 1 2-2h2a2 2 0 0 1 1.99 1.81\" /><path d=\"M8 17h3a1 1 0 0 0 1-1 6 6 0 0 1 6-6 1 1 0 0 0 1-1v-.75A5 5 0 0 0 17 5\" /><circle cx=\"19\" cy=\"17\" r=\"3\" /><circle cx=\"5\" cy=\"17\" r=\"3\" />",
+  "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />",
+  "zap": "<path d=\"M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z\" />",
+  "router": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" /><path d=\"M6.01 18H6\" /><path d=\"M10.01 18H10\" /><path d=\"M15 10v4\" /><path d=\"M17.84 7.17a4 4 0 0 0-5.66 0\" /><path d=\"M20.66 4.34a8 8 0 0 0-11.31 0\" />",
+  "server": "<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\" /><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\" /><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\" /><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\" />",
+  "code-xml": "<path d=\"m18 16 4-4-4-4\" /><path d=\"m6 8-4 4 4 4\" /><path d=\"m14.5 4-5 16\" />",
+  "cloud": "<path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9\" />",
+  "smartphone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\" /><path d=\"M12 18h.01\" />",
+  "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\" /><path d=\"M22 10v6\" /><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\" />",
+  "flag": "<path d=\"M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528\" />",
+  "user-round": "<circle cx=\"12\" cy=\"8\" r=\"5\" /><path d=\"M20 21a8 8 0 0 0-16 0\" />",
+  "baby": "<path d=\"M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5\" /><path d=\"M15 12h.01\" /><path d=\"M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1\" /><path d=\"M9 12h.01\" />",
+  "paw-print": "<circle cx=\"11\" cy=\"4\" r=\"2\" /><circle cx=\"18\" cy=\"8\" r=\"2\" /><circle cx=\"20\" cy=\"16\" r=\"2\" /><path d=\"M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z\" />",
+  "utensils": "<path d=\"M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2\" /><path d=\"M7 2v20\" /><path d=\"M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7\" />",
+  "dumbbell": "<path d=\"M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z\" /><path d=\"m2.5 21.5 1.4-1.4\" /><path d=\"m20.1 3.9 1.4-1.4\" /><path d=\"M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z\" /><path d=\"m9.6 14.4 4.8-4.8\" />",
+  "newspaper": "<path d=\"M15 18h-5\" /><path d=\"M18 14h-8\" /><path d=\"M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2\" /><rect width=\"8\" height=\"4\" x=\"10\" y=\"6\" rx=\"1\" />",
+  "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /><circle cx=\"12\" cy=\"13\" r=\"3\" />",
+  "wrench": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z\" />",
+  "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\" /><path d=\"M2 12h20\" />",
+  "lock-keyhole": "<circle cx=\"12\" cy=\"16\" r=\"1\" /><rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\" /><path d=\"M7 10V7a5 5 0 0 1 10 0v3\" />",
+  "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z\" />",
+  "tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\" /><circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />"
+  };
+
+/* Symbol-Katalog für Ordner: [Symbol, Bezeichnung, Stichwörter]. Ein Stichwort trifft, wenn ein Wort des
+   Ordnernamens damit beginnt; „=“ davor verlangt ein exakt gleiches Wort (z. B. „=it“ nicht in „Mitglied“). */
+const ICON_CATALOG = [
+  ['landmark', 'Bank und Finanzen', ['bank', 'finanz', 'konto', 'geld', 'sparkasse', 'volksbank', 'raiffeisen', '=ing', 'dkb', 'comdirect', 'paypal', 'depot', 'broker', 'kredit', 'giro']],
+  ['piggy-bank', 'Sparen', ['spar', 'tagesgeld', 'festgeld']],
+  ['bitcoin', 'Krypto', ['krypto', 'crypto', 'bitcoin', 'coin']],
+  ['briefcase-business', 'Arbeit', ['arbeit', 'job', 'firma', 'büro', 'buero', 'work', 'beruf', 'dienst', 'office']],
+  ['mail', 'E-Mail', ['mail', 'e-mail', 'email', 'postfach', 'gmx', 'web.de', 'outlook']],
+  ['shopping-cart', 'Shopping', ['shop', 'einkauf', 'kauf', 'amazon', 'ebay', 'otto', 'zalando', 'bestell']],
+  ['package', 'Versand', ['versand', 'paket', 'dhl', 'hermes', 'dpd', '=post']],
+  ['message-circle', 'Messenger', ['messenger', 'whatsapp', 'signal', 'telegram', 'chat', 'discord']],
+  ['users', 'Soziale Netzwerke', ['social', 'sozial', 'facebook', 'instagram', 'twitter', 'linkedin', 'xing', 'forum', 'community', 'mastodon', 'reddit']],
+  ['clapperboard', 'Streaming und Film', ['stream', 'netflix', 'disney', 'video', 'film', 'kino', 'youtube']],
+  ['tv', 'Fernsehen', ['=tv', 'fernseh', '=sky', 'dazn', 'waipu', 'zattoo']],
+  ['music', 'Musik', ['musik', 'music', 'spotify', 'deezer', 'audio', 'podcast']],
+  ['gamepad-2', 'Spiele', ['spiel', 'game', 'gaming', 'steam', 'playstation', 'xbox', 'nintendo']],
+  ['building-2', 'Behörden', ['behörde', 'behoerde', '=amt', 'ämter', 'staat', 'stadt', 'gemeinde', 'ausweis', 'elster', 'rente', 'bürger']],
+  ['receipt-text', 'Steuern und Rechnungen', ['steuer', 'rechnung', 'beleg', 'buchhaltung']],
+  ['scale', 'Recht und Verträge', ['recht', 'anwalt', 'gericht', 'betreuung', 'vertrag', 'verträge']],
+  ['heart-pulse', 'Gesundheit', ['gesund', 'arzt', 'ärzt', 'kranken', 'klinik', 'apotheke', 'health', 'pflege']],
+  ['shield-check', 'Versicherung', ['versicher', 'allianz', 'huk', 'ergo', 'adac', '=avd']],
+  ['plane', 'Reisen', ['reise', 'urlaub', 'flug', 'travel', 'booking', 'airline', 'hotel']],
+  ['train-front', 'Bahn und Nahverkehr', ['bahn', 'zug', '=db', 'öpnv', 'oepnv', 'mvv', '=avv', 'ticket']],
+  ['car', 'Auto', ['auto', '=kfz', 'fahrzeug', 'škoda', 'skoda', 'tank', 'karoq']],
+  ['motorbike', 'Motorrad', ['motorrad', 'moto', 'roller', 'biker']],
+  ['house', 'Haus und Wohnen', ['haus', 'wohnung', 'miete', 'home', 'zuhause', 'nebenkosten', 'smarthome']],
+  ['zap', 'Energie', ['strom', 'energie', '=gas', 'stadtwerke', 'solar', 'photovoltaik']],
+  ['router', 'Netzwerk', ['netzwerk', 'wlan', 'wifi', 'router', 'fritz', '=vpn', '=lan']],
+  ['server', 'Server und IT', ['server', '=nas', 'qnap', '=it', 'admin', 'hosting', 'ionos', 'domain', 'technik', 'computer', '=pc', 'vaultwarden', 'citrix']],
+  ['code-xml', 'Entwicklung', ['=dev', 'entwickl', 'github', 'gitlab', 'code', 'programm']],
+  ['cloud', 'Cloud und Backup', ['cloud', 'dropbox', 'onedrive', 'icloud', 'drive', 'backup']],
+  ['smartphone', 'Mobilfunk', ['handy', 'mobil', 'telefon', 'vodafone', 'telekom', '=o2', '=sim']],
+  ['graduation-cap', 'Bildung', ['schule', '=uni', 'studium', 'bildung', 'lernen', 'kurs', 'academy']],
+  ['flag', 'Verein', ['verein', 'club', '=e.v', 'mitglied']],
+  ['user-round', 'Privat', ['privat', 'persönlich', 'persoenlich', '=ich', 'familie', 'family']],
+  ['baby', 'Kinder', ['=kind', 'kinder', '=kita', 'baby']],
+  ['paw-print', 'Haustiere', ['tier', 'hund', 'katze', '=pet']],
+  ['utensils', 'Essen', ['essen', 'restaurant', 'lieferando', 'rezept', 'food']],
+  ['dumbbell', 'Sport', ['sport', 'fitness', '=gym', 'training', 'strava']],
+  ['newspaper', 'Nachrichten und Abos', ['news', 'zeitung', 'nachricht', '=abo', 'abos', 'presse']],
+  ['camera', 'Fotos', ['foto', 'photo', 'kamera', 'bilder']],
+  ['wrench', 'Werkzeuge und Dienste', ['werkzeug', 'tool', 'wartung', 'handwerk']],
+  ['globe', 'Web', ['=web', 'internet', 'online', 'website']],
+  ['lock-keyhole', 'Sicherheit', ['sicherheit', 'security', 'passw', '=2fa', 'tresor']],
+  ['star', 'Wichtig', ['wichtig', 'favorit', 'important']],
+  ['tag', 'Sonstiges', ['sonstig', 'diverse', 'misc', 'andere']],
+  ['folder', 'Ordner (neutral)', []]
+];
+const ICON_LABEL = Object.fromEntries(ICON_CATALOG.map(([id, label]) => [id, label]));
+const TYPE_ICON = { 1: 'key-round', 2: 'notebook-pen', 3: 'credit-card', 4: 'id-card', 5: 'square-terminal' };
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/* Inhalt stammt nur aus dem festen ICONS-Katalog oben, nie aus Exportdaten */
+function icon(id) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'ico');
+  svg.innerHTML = ICONS[id] || ICONS['circle-help'];
+  return svg;
+}
+
+function guessFolderIcon(title) {
+  if (title === 'Ohne Ordner') return 'folder';
+  if (title === 'Unbekannter Ordner') return 'folder-x';
+  const lower = title.toLowerCase();
+  const words = lower.split(/[^\p{L}\p{N}.\-]+/u).filter(Boolean);
+  for (const [id, , keys] of ICON_CATALOG) {
+    for (const k of keys) {
+      if (k.startsWith('=') ? words.includes(k.slice(1)) : words.some(w => w.startsWith(k))) return id;
+    }
+  }
+  return 'folder';
+}
+
+function folderIcon(folderId) { return state.folderIcons.get(folderTitle(folderId)) || 'folder'; }
+
+/* ===== Bitwarden-Konstanten ===== */
+const TYPE_NAME  = { 1: 'Anmeldung', 2: 'Sichere Notiz', 3: 'Karte', 4: 'Identität', 5: 'SSH-Schlüssel' };
+const TYPE_GROUP = { 1: 'Anmeldungen', 2: 'Sichere Notizen', 3: 'Zahlungskarten', 4: 'Identitäten', 5: 'SSH-Schlüssel' };
+const TYPE_ORDER = [1, 3, 4, 2, 5];
+const TYPE_SUBOBJ = { 1: 'login', 2: 'secureNote', 3: 'card', 4: 'identity', 5: 'sshKey' };
+
+const URI_MATCH = { 0: 'Basisdomain', 1: 'Host', 2: 'Beginnt mit', 3: 'Exakt', 4: 'Regulärer Ausdruck', 5: 'Nie' };
+
+const LINKED_ID = {
+  100: 'Benutzername', 101: 'Passwort',
+  300: 'Karteninhaber', 301: 'Ablaufmonat', 302: 'Ablaufjahr', 303: 'Prüfnummer', 304: 'Marke', 305: 'Kartennummer',
+  400: 'Anrede', 401: 'Zweiter Vorname', 402: 'Adresse 1', 403: 'Adresse 2', 404: 'Adresse 3', 405: 'Ort',
+  406: 'Bundesland/Region', 407: 'PLZ', 408: 'Land', 409: 'Firma', 410: 'E-Mail', 411: 'Telefon',
+  412: 'Sozialversicherungsnr.', 413: 'Benutzername', 414: 'Reisepassnr.', 415: 'Führerscheinnr.',
+  416: 'Vorname', 417: 'Nachname', 418: 'Vollständiger Name'
+};
+
+const IDENTITY_FIELDS = [
+  ['title', 'Anrede'], ['firstName', 'Vorname'], ['middleName', 'Zweiter Vorname'], ['lastName', 'Nachname'],
+  ['username', 'Benutzername'], ['company', 'Firma'], ['email', 'E-Mail'], ['phone', 'Telefon'],
+  ['address1', 'Adresse 1'], ['address2', 'Adresse 2'], ['address3', 'Adresse 3'],
+  ['postalCode', 'PLZ'], ['city', 'Ort'], ['state', 'Bundesland/Region'], ['country', 'Land'],
+  ['ssn', 'Sozialversicherungsnr.'], ['passportNumber', 'Reisepassnr.'], ['licenseNumber', 'Führerscheinnr.']
+];
+
+/* Bekannte Schlüssel. Alles andere mit Inhalt wird unter „Weitere Daten“ gedruckt, damit nichts verloren geht. */
+const KNOWN_ITEM_KEYS = new Set(['id', 'organizationId', 'folderId', 'type', 'reprompt', 'name', 'notes', 'favorite',
+  'fields', 'collectionIds', 'passwordHistory', 'revisionDate', 'creationDate', 'deletedDate', 'archivedDate', 'key']);
+const KNOWN_SUB_KEYS = {
+  login: new Set(['uris', 'username', 'password', 'totp', 'fido2Credentials', 'passwordRevisionDate']),
+  secureNote: new Set(['type']),
+  card: new Set(['cardholderName', 'brand', 'number', 'expMonth', 'expYear', 'code']),
+  identity: new Set(IDENTITY_FIELDS.map(f => f[0])),
+  sshKey: new Set(['privateKey', 'publicKey', 'keyFingerprint'])
+};
+
+/* ===== Papierformate ===== */
+const PAPER = {
+  A4: { w: 210, h: 297, margin: 12 },
+  A5: { w: 148, h: 210, margin: 10 },
+  A6: { w: 105, h: 148, margin: 7 },
+  A7: { w: 74,  h: 105, margin: 5 }
+};
+/* Schneidebogen auf A4 hoch: Karten passen exakt ohne Verschnitt */
+const SHEET = {
+  A5: { cols: 1, rows: 2, w: 210, h: 148.5, label: 'A5 quer, 2 Karten pro A4-Bogen.', fs: 9 },
+  A6: { cols: 2, rows: 2, w: 105, h: 148.5, label: 'A6 hoch, 4 Karten pro A4-Bogen.', fs: 8.5 },
+  A7: { cols: 2, rows: 4, w: 105, h: 74.25, label: 'A7 quer, 8 Karten pro A4-Bogen.', fs: 7.5 }
+};
+
+/* ===== Zustand ===== */
+const state = { data: null, fileName: '', folders: new Map(), collections: new Map(), warnings: [], selected: new Set(), folderIcons: new Map() };
+
+/* ===== Hilfsfunktionen ===== */
+function isEmpty(v) {
+  if (v === null || v === undefined) return true;
+  if (v instanceof Node) return !v.childNodes.length;
+  if (typeof v === 'string') return v.trim() === '';
+  if (Array.isArray(v)) return v.every(isEmpty);
+  if (typeof v === 'object') return Object.values(v).every(isEmpty);
+  return false;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = String(text);
+  return e;
+}
+
+function $(id) { return document.getElementById(id); }
+function radio(name) { return document.querySelector('input[name=' + name + ']:checked').value; }
+
+function fmtDate(s) {
+  if (isEmpty(s)) return '';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s); // Unplausibles Datum: unverändert anzeigen statt raten
+  return d.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function today() { return new Date().toLocaleDateString('de-DE'); }
+
+function itemName(it) { return (typeof it.name === 'string' && it.name.trim()) ? it.name : '(ohne Namen)'; }
+
+const collator = new Intl.Collator('de', { sensitivity: 'base', numeric: true });
+
+/* Passwort zeichenweise: Ziffern blau, Sonderzeichen rot, Leerzeichen als ␣ – hilft beim Abtippen vom Papier */
+function pwNode(str, withLength, markSpaces = true) {
+  const s = String(str);
+  const span = el('span', 'pw');
+  for (const ch of s) {
+    let cls = '';
+    let shown = ch;
+    if (/\d/.test(ch)) cls = 'd';
+    else if (ch === ' ' && !markSpaces) { span.appendChild(document.createTextNode(' ')); continue; }
+    else if (ch === ' ') { cls = 'sp'; shown = '␣'; }
+    else if (!/\p{L}/u.test(ch)) cls = 's';
+    if (cls) span.appendChild(el('span', cls, shown)); else span.appendChild(document.createTextNode(ch));
+  }
+  if (!withLength) return span;
+  const wrap = el('span');
+  wrap.appendChild(span);
+  wrap.appendChild(el('span', 'pwlen', [...s].length + ' Zeichen'));
+  return wrap;
+}
+
+/* ===== Einlesen und Prüfen (Pflicht-Standard: Plausibilitätsprüfung) ===== */
+const MAX_BYTES = 50 * 1024 * 1024;
+
+function parseExport(text) {
+  let d;
+  try { d = JSON.parse(text); }
+  catch (e) { throw new UserError('Die Datei ist keine gültige JSON-Datei.', e); }
+
+  if (!d || typeof d !== 'object' || Array.isArray(d)) {
+    throw new UserError('Unerwarteter Aufbau: Das ist kein Bitwarden-Export (kein JSON-Objekt).');
+  }
+  if (d.encrypted === true) {
+    throw new UserError('Das ist ein verschlüsselter Export. Diese Seite kann ihn nicht lesen.\n' +
+      'Bitte in Bitwarden unter „Tresor exportieren“ das Format „.json“ wählen (nicht „.json (Encrypted)“).');
+  }
+  if (!Array.isArray(d.items)) {
+    throw new UserError('Unerwarteter Aufbau: Die Liste „items“ fehlt. Ist das wirklich ein Bitwarden-JSON-Export?');
+  }
+
+  const warnings = [];
+  const folders = new Map();
+  if (d.folders !== undefined && d.folders !== null && !Array.isArray(d.folders)) {
+    warnings.push('„folders“ ist keine Liste und wurde ignoriert.');
+  } else {
+    (d.folders || []).forEach((f, i) => {
+      if (!f || typeof f.id !== 'string') { warnings.push('Ordner Nr. ' + (i + 1) + ' hat keine gültige ID und wurde ignoriert.'); return; }
+      folders.set(f.id, typeof f.name === 'string' && f.name.trim() ? f.name : '(Ordner ohne Namen)');
+    });
+  }
+  const collections = new Map();
+  if (Array.isArray(d.collections)) {
+    d.collections.forEach(c => { if (c && typeof c.id === 'string') collections.set(c.id, c.name || '(ohne Namen)'); });
+  }
+
+  const items = [];
+  d.items.forEach((it, i) => {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) {
+      warnings.push('Eintrag Nr. ' + (i + 1) + ' ist kein Objekt und wurde übersprungen.');
+      return;
+    }
+    if (!TYPE_NAME[it.type]) {
+      warnings.push('„' + itemName(it) + '“ hat einen unbekannten Typ (' + JSON.stringify(it.type) + ') und wird mit Rohdaten gedruckt.');
+    }
+    if (typeof it.name !== 'string' || !it.name.trim()) {
+      warnings.push('Eintrag Nr. ' + (i + 1) + ' hat keinen Namen.');
+    }
+    if (it.folderId && !folders.has(it.folderId)) {
+      warnings.push('„' + itemName(it) + '“ verweist auf einen unbekannten Ordner und steht unter „Unbekannter Ordner“.');
+    }
+    items.push(it);
+  });
+
+  if (items.length === 0) warnings.push('Der Export enthält keine Einträge.');
+  return { items, folders, collections, warnings };
+}
+
+async function loadFile(file) {
+  if (!file) return;
+  if (file.size > MAX_BYTES) throw new UserError('Die Datei ist größer als 50 MB. Das ist für einen Tresor-Export unplausibel.');
+  const text = await file.text();
+  const res = parseExport(text);
+  state.data = res.items;
+  state.folders = res.folders;
+  state.collections = res.collections;
+  state.warnings = res.warnings;
+  state.fileName = file.name;
+  state.selected = new Set();
+  state.folderIcons = new Map();
+  const titles = new Set([...state.folders.values()]);
+  state.data.forEach(it => titles.add(folderTitle(it.folderId)));
+  titles.forEach(t => state.folderIcons.set(t, guessFolderIcon(t)));
+  renderStatus();
+  setLocked(false);
+  renderIconPanel();
+  renderPicklist();
+  update();
+}
+
+/* Ordner-Symbole anpassen: erkannte Zuordnung anzeigen, per Auswahl änderbar (nur im Arbeitsspeicher) */
+function renderIconPanel() {
+  const box = $('iconrows');
+  box.replaceChildren();
+  const titles = [...state.folderIcons.keys()].sort((a, b) => collator.compare(a, b));
+  titles.forEach(t => {
+    const row = el('div', 'iconrow');
+    const pv = el('div', 'pv');
+    pv.appendChild(icon(state.folderIcons.get(t)));
+    const sel = el('select');
+    sel.setAttribute('aria-label', 'Symbol für ' + t);
+    const ids = ICON_CATALOG.map(c => c[0]).concat(['folder-x']);
+    ids.forEach(id => {
+      const o = el('option', '', id === 'folder-x' ? 'Ordner unbekannt' : ICON_LABEL[id]);
+      o.value = id;
+      if (id === state.folderIcons.get(t)) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener('change', safe(() => {
+      state.folderIcons.set(t, sel.value);
+      pv.replaceChildren(icon(sel.value));
+      update();
+    }));
+    row.append(pv, el('span', '', t), sel);
+    box.appendChild(row);
+  });
+}
+
+function setLocked(locked) {
+  ['stepSelect', 'stepFormat', 'stepPrint'].forEach(id => $(id).classList.toggle('locked', locked));
+  $('emptyStage').classList.toggle('hidden', !locked);
+}
+
+/* ===== Statusanzeige ===== */
+function renderStatus() {
+  const st = $('status');
+  st.replaceChildren();
+  if (!state.data) return;
+  st.appendChild(el('div', 'ok', state.data.length + ' Einträge und ' + state.folders.size + ' Ordner geladen.'));
+  if (state.warnings.length) {
+    const box = el('div', 'warnbox', 'Hinweise zum Export:');
+    const ul = el('ul');
+    state.warnings.forEach(w => ul.appendChild(el('li', '', w)));
+    box.appendChild(ul);
+    st.appendChild(box);
+  }
+}
+
+/* ===== Auswahlliste ===== */
+function searchText(it) {
+  const l = it.login || {};
+  const uris = Array.isArray(l.uris) ? l.uris.map(u => (u && u.uri) || '').join(' ') : '';
+  return [itemName(it), l.username, uris, folderTitle(it.folderId), TYPE_NAME[it.type]].filter(Boolean).join(' ').toLowerCase();
+}
+
+function currentHits() {
+  const q = $('search').value.trim().toLowerCase();
+  const idx = state.data.map((_, i) => i);
+  const hits = q ? idx.filter(i => searchText(state.data[i]).includes(q)) : idx;
+  return hits.sort((a, b) => collator.compare(itemName(state.data[a]), itemName(state.data[b])));
+}
+
+function renderPicklist() {
+  const list = $('picklist');
+  list.replaceChildren();
+  const hits = currentHits();
+  if (!hits.length) { list.appendChild(el('div', 'note', 'Keine Treffer. Anderen Suchbegriff versuchen.')).style.padding = '10px'; return; }
+  hits.forEach(i => {
+    const it = state.data[i];
+    const lab = el('label');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = state.selected.has(i);
+    cb.addEventListener('change', () => {
+      if (cb.checked) state.selected.add(i); else state.selected.delete(i);
+      update();
+    });
+    lab.appendChild(cb);
+    const nm = el('span', 'nm');
+    nm.append(icon(TYPE_ICON[it.type] || 'circle-help'), el('span', '', itemName(it)));
+    lab.appendChild(nm);
+    const user = it.login && it.login.username ? ', ' + it.login.username : '';
+    lab.appendChild(el('span', 'sub', (TYPE_NAME[it.type] || 'Typ ' + it.type) + ' in ' + folderTitle(it.folderId) + user));
+    list.appendChild(lab);
+  });
+}
+
+/* ===== Darstellung eines Eintrags ===== */
+function addRow(tbody, label, value, opts = {}) {
+  if (isEmpty(value) && !opts.force) return;
+  const cls = [opts.sep ? 'sep' : '', opts.secret ? 'secret' : ''].join(' ').trim();
+  const tr = el('tr', cls);
+  tr.appendChild(el('th', '', label));
+  const td = el('td');
+  if (value instanceof Node) {
+    td.appendChild(value);
+  } else if (opts.pw) {
+    td.appendChild(pwNode(value, opts.len, !opts.grouped));
+  } else if (opts.pre) {
+    td.appendChild(el('pre', opts.mono ? 'mono' + (opts.small ? ' small' : '') : '', value));
+  } else {
+    td.appendChild(el('span', opts.mono ? 'mono' : '', value));
+  }
+  tr.appendChild(td);
+  tbody.appendChild(tr);
+}
+
+function groupCardNumber(n) {
+  const s = String(n).replace(/\s+/g, '');
+  return /^\d+$/.test(s) ? s.replace(/(\d{4})(?=\d)/g, '$1 ') : String(n);
+}
+
+function renderLogin(tb, l, compact) {
+  addRow(tb, 'Benutzername', l.username, { mono: true });
+  addRow(tb, 'Passwort', l.password, { pw: true, len: true, secret: true });
+  addRow(tb, 'TOTP-Schlüssel', l.totp, { mono: true });
+  if (Array.isArray(l.uris)) {
+    const uris = l.uris.filter(u => u && !isEmpty(u.uri));
+    (compact ? uris.slice(0, 1) : uris).forEach((u, i) => {
+      const label = (!compact && uris.length > 1) ? 'Website ' + (i + 1) : 'Website';
+      const match = (!compact && u.match !== null && u.match !== undefined) ? ' (Erkennung: ' + (URI_MATCH[u.match] || u.match) + ')' : '';
+      addRow(tb, label, u.uri + match, { mono: true });
+    });
+  }
+  if (compact) return;
+  addRow(tb, 'Passwort geändert', fmtDate(l.passwordRevisionDate));
+  if (Array.isArray(l.fido2Credentials)) {
+    l.fido2Credentials.forEach(c => {
+      if (!c) return;
+      const parts = [c.rpId || c.rpName, c.userName || c.userDisplayName].filter(x => !isEmpty(x)).join(', ');
+      addRow(tb, 'Passkey', (parts || 'vorhanden') + (c.creationDate ? ' (erstellt ' + fmtDate(c.creationDate) + ')' : '') +
+        '. Privater Schlüssel nicht gedruckt.');
+    });
+  }
+}
+
+function renderCard(tb, c) {
+  addRow(tb, 'Karteninhaber', c.cardholderName);
+  addRow(tb, 'Marke', c.brand);
+  addRow(tb, 'Kartennummer', isEmpty(c.number) ? '' : groupCardNumber(c.number), { pw: true, secret: true, grouped: true });
+  const exp = [c.expMonth ? String(c.expMonth).padStart(2, '0') : '', c.expYear || ''].filter(Boolean).join('/');
+  addRow(tb, 'Gültig bis', exp, { mono: true });
+  addRow(tb, 'Prüfnummer', c.code, { pw: true, secret: true });
+}
+
+function renderIdentity(tb, id) {
+  IDENTITY_FIELDS.forEach(([k, label]) => addRow(tb, label, id[k], { mono: ['ssn', 'passportNumber', 'licenseNumber', 'username'].includes(k) }));
+}
+
+function renderSsh(tb, s) {
+  addRow(tb, 'Fingerabdruck', s.keyFingerprint, { mono: true });
+  addRow(tb, 'Öffentlicher Schlüssel', s.publicKey, { mono: true, pre: true, small: true });
+  addRow(tb, 'Privater Schlüssel', s.privateKey, { mono: true, pre: true, small: true });
+}
+
+function renderFields(tb, fields) {
+  if (!Array.isArray(fields)) return;
+  let first = true;
+  fields.forEach(f => {
+    if (!f) return;
+    const name = isEmpty(f.name) ? '(Feld ohne Namen)' : f.name;
+    let value, opts = { mono: true };
+    switch (f.type) {
+      case 1: value = f.value; opts = { pw: true, secret: true }; break;    // verborgen
+      case 2: value = (f.value === 'true' || f.value === true) ? 'Ja' : 'Nein'; opts.mono = false; break; // Kontrollkästchen
+      case 3: value = 'verknüpft mit ' + (LINKED_ID[f.linkedId] || ('ID ' + f.linkedId)); opts.mono = false; break;
+      default: value = f.value;
+    }
+    if (isEmpty(value)) return;
+    opts.sep = first; first = false;
+    addRow(tb, name, value, opts);
+  });
+}
+
+function renderHistory(tb, hist) {
+  if (!Array.isArray(hist) || !hist.length) return;
+  const box = el('div', 'hist');
+  hist.forEach(h => {
+    if (!h || isEmpty(h.password)) return;
+    const line = el('div');
+    line.appendChild(pwNode(h.password, false));
+    if (h.lastUsedDate) line.appendChild(el('span', 'when', 'bis ' + fmtDate(h.lastUsedDate)));
+    box.appendChild(line);
+  });
+  if (box.childNodes.length) addRow(tb, 'Frühere Passwörter', box, { sep: true });
+}
+
+function renderLeftovers(tb, it) {
+  const rest = [];
+  const ownSub = TYPE_SUBOBJ[it.type];
+  Object.keys(it).forEach(k => {
+    if (KNOWN_ITEM_KEYS.has(k)) return;
+    if (k === ownSub) {
+      const sub = it[k];
+      if (sub && typeof sub === 'object') {
+        Object.keys(sub).forEach(sk => {
+          if (!KNOWN_SUB_KEYS[k].has(sk) && !isEmpty(sub[sk])) rest.push([k + '.' + sk, sub[sk]]);
+        });
+      }
+      return;
+    }
+    if (!isEmpty(it[k])) rest.push([k, it[k]]);
+  });
+  rest.forEach(([k, v], i) => addRow(tb, 'Weitere Daten: ' + k,
+    typeof v === 'string' ? v : JSON.stringify(v, null, 1), { mono: true, pre: true, small: true, sep: i === 0 }));
+}
+
+/* ctx: { mode, compact, standalone }  standalone = Karte ohne Gruppenüberschrift (eigene Seite / Schneidebogen) */
+function renderEntry(it, ctx) {
+  const art = el('article', 'entry');
+  art.appendChild(el('div', 'entry-band'));
+  const head = el('header');
+  const tico = el('div', 'tico');
+  tico.appendChild(icon(TYPE_ICON[it.type] || 'circle-help'));
+  const htext = el('div', 'htext');
+  htext.appendChild(el('div', 'kind', TYPE_NAME[it.type] || ('Typ ' + it.type)));
+  const h3 = el('h3', '', itemName(it));
+  if (it.favorite) h3.appendChild(el('span', 'fav', '★'));
+  htext.appendChild(h3);
+  head.append(tico, htext);
+  art.appendChild(head);
+
+  const body = el('div', 'body');
+  const table = el('table', 'kv');
+  const tb = el('tbody');
+  table.appendChild(tb);
+
+  const sub = it[TYPE_SUBOBJ[it.type]];
+  if (sub && typeof sub === 'object') {
+    if (it.type === 1) renderLogin(tb, sub, ctx.compact);
+    else if (it.type === 3) renderCard(tb, sub);
+    else if (it.type === 4) renderIdentity(tb, sub);
+    else if (it.type === 5) renderSsh(tb, sub);
+  }
+
+  // Bei sicheren Notizen ist die Notiz der eigentliche Inhalt und bleibt auch im Kompakt-Umfang
+  if (!ctx.compact || it.type === 2) addRow(tb, 'Notizen', it.notes, { pre: true, sep: tb.childNodes.length > 0 });
+  renderFields(tb, it.fields);
+
+  if (!ctx.compact) {
+    renderHistory(tb, it.passwordHistory);
+    const meta = [];
+    if (ctx.mode === 'type' && !ctx.standalone) meta.push(['Ordner', folderTitle(it.folderId)]);
+    if (Array.isArray(it.collectionIds) && it.collectionIds.length) {
+      meta.push(['Sammlungen', it.collectionIds.map(id => state.collections.get(id) || 'unbekannt').join(', ')]);
+    }
+    if (it.reprompt === 1) meta.push(['Master-Passwort-Abfrage', 'Ja']);
+    meta.push(['Erstellt', fmtDate(it.creationDate)]);
+    meta.push(['Geändert', fmtDate(it.revisionDate)]);
+    meta.push(['Archiviert', fmtDate(it.archivedDate)]);
+    meta.push(['Gelöscht', fmtDate(it.deletedDate)]);
+    let first = true;
+    meta.forEach(([k, v]) => { if (!isEmpty(v)) { addRow(tb, k, v, { sep: first }); first = false; } });
+    renderLeftovers(tb, it);
+  }
+
+  if (!tb.childNodes.length) addRow(tb, 'Inhalt', 'Keine weiteren Angaben', { force: true });
+  body.appendChild(table);
+  art.appendChild(body);
+
+  if (ctx.standalone) {
+    const foot = el('div', 'entry-foot');
+    const fld = el('span', 'fld');
+    fld.append(icon(folderIcon(it.folderId)), document.createTextNode(folderTitle(it.folderId) + ', Stand ' + today()));
+    foot.appendChild(fld);
+    foot.appendChild(el('span', 'conf', 'Vertraulich'));
+    art.appendChild(foot);
+  }
+  return art;
+}
+
+/* ===== Gruppierung ===== */
+function folderTitle(folderId) {
+  if (!folderId) return 'Ohne Ordner';
+  return state.folders.get(folderId) || 'Unbekannter Ordner';
+}
+
+function typeRank(t) { const i = TYPE_ORDER.indexOf(t); return i === -1 ? 99 : i; }
+
+function buildGroups(items, mode) {
+  const groups = new Map();
+  items.forEach(it => {
+    let key, title, rank;
+    if (mode === 'type') {
+      key = 't' + it.type;
+      title = TYPE_GROUP[it.type] || ('Unbekannter Typ (' + it.type + ')');
+      rank = typeRank(it.type);
+    } else {
+      title = folderTitle(it.folderId);
+      key = 'f' + title;
+      rank = title === 'Ohne Ordner' ? 2 : (title === 'Unbekannter Ordner' ? 3 : 1);
+    }
+    const ico = mode === 'type' ? (TYPE_ICON[it.type] || 'circle-help') : folderIcon(it.folderId);
+    if (!groups.has(key)) groups.set(key, { title, rank, icon: ico, items: [] });
+    groups.get(key).items.push(it);
+  });
+  const list = [...groups.values()];
+  list.sort((a, b) => a.rank - b.rank || collator.compare(a.title, b.title));
+  list.forEach(g => g.items.sort((a, b) =>
+    (mode === 'folder' ? typeRank(a.type) - typeRank(b.type) : 0) || collator.compare(itemName(a), itemName(b))));
+  return list;
+}
+
+/* ===== Optionen lesen ===== */
+function getOptions() {
+  return {
+    scope: radio('scope'),
+    mode: $('grouping').value,
+    compact: $('detail').value === 'compact',
+    paper: radio('paper'),
+    layout: radio('layout'),
+    orient: radio('orient'),
+    onePerPage: $('onePerPage').checked
+  };
+}
+
+function setPageStyle(o) {
+  let css;
+  if (o.layout === 'sheet') {
+    css = '@page { size: 210mm 297mm; margin: 0; }';
+  } else {
+    // Maße in mm, weil Chromium/Edge die Namen A6 und A7 nicht kennt und sonst auf Letter zurückfällt
+    const p = PAPER[o.paper];
+    const w = o.orient === 'landscape' ? p.h : p.w;
+    const h = o.orient === 'landscape' ? p.w : p.h;
+    css = '@page { size: ' + w + 'mm ' + h + 'mm; margin: ' + p.margin + 'mm; }';
+  }
+  $('pagestyle').textContent = css;
+}
+
+/* Bedienelemente passend zum Format freischalten und erklären */
+function syncControls(o) {
+  const sheetRadio = document.querySelector('input[name=layout][value=sheet]');
+  sheetRadio.disabled = o.paper === 'A4';
+  if (sheetRadio.disabled && o.layout === 'sheet') {
+    document.querySelector('input[name=layout][value=direct]').checked = true;
+    o.layout = 'direct';
+  }
+  $('orientSeg').classList.toggle('hidden', o.layout === 'sheet');
+  $('onePerPageRow').classList.toggle('hidden', o.layout === 'sheet');
+  $('selectPanel').classList.toggle('hidden', o.scope !== 'selected');
+  $('selCount').textContent = state.selected.size;
+  $('iconPanel').classList.toggle('hidden', o.mode !== 'folder');
+}
+
+/* ===== Gesamtausgabe ===== */
+function update() {
+  if (!state.data) return;
+  const o = getOptions();
+  syncControls(o);
+  setPageStyle(o);
+  render(o);
+}
+
+function render(o) {
+  const out = $('output');
+  out.replaceChildren();
+  out.className = 'fmt-' + o.paper;
+  out.removeAttribute('style');
+  $('layoutwarn').replaceChildren();
+
+  const items = o.scope === 'selected' ? state.data.filter((_, i) => state.selected.has(i)) : state.data;
+  $('btnPrint').disabled = items.length === 0;
+  if (!items.length) {
+    const empty = el('div', 'empty-stage no-print');
+    empty.appendChild(el('div', 'rosette'));
+    empty.appendChild(el('h2', '', 'Noch nichts ausgewählt'));
+    empty.appendChild(el('p', '', 'Kreuze links in der Liste die Einträge an, die du drucken möchtest.'));
+    out.appendChild(empty);
+    return;
+  }
+
+  const groups = buildGroups(items, o.mode);
+
+  if (o.layout === 'sheet') { renderSheets(out, groups, o); return; }
+
+  // Vorschau als Papier in der gewählten Breite mit Seitenrand
+  const p = PAPER[o.paper];
+  const widthMm = o.orient === 'landscape' ? p.h : p.w;
+  out.classList.add('paper');
+  out.style.width = widthMm + 'mm';
+  out.style.padding = p.margin + 'mm';
+
+  const standalone = o.onePerPage;
+  const bigDoc = o.scope === 'all' && (o.paper === 'A4' || o.paper === 'A5') && !standalone;
+
+  if (bigDoc) {
+    const head = el('div', 'doc-head');
+    head.appendChild(el('div', 'rosette'));
+    const t = el('div');
+    t.appendChild(el('h1', '', 'Passwort-Tresor'));
+    t.appendChild(el('div', 'meta', 'Ausdruck vom ' + new Date().toLocaleString('de-DE', { dateStyle: 'long', timeStyle: 'short' }) +
+      ', ' + items.length + ' Einträge in ' + groups.length + ' Kategorien, gruppiert nach ' + (o.mode === 'type' ? 'Eintragstyp' : 'Ordner')));
+    head.appendChild(t);
+    head.appendChild(el('div', 'stamp', 'VERTRAULICH'));
+    out.appendChild(head);
+    out.appendChild(el('div', 'band'));
+    out.appendChild(el('p', 'doc-note', 'Dieses Dokument enthält alle Zugangsdaten im Klartext. Verwahre es sicher, etwa im Tresor oder Bankschließfach, und schreddere ältere Ausdrucke.'));
+
+    const legend = el('div', 'legend');
+    const l1 = el('span'); l1.appendChild(pwNode('012', false)); l1.appendChild(document.createTextNode(' Ziffern'));
+    const l2 = el('span'); l2.appendChild(pwNode('#!%', false)); l2.appendChild(document.createTextNode(' Sonderzeichen'));
+    const l3 = el('span'); l3.appendChild(pwNode(' ', false)); l3.appendChild(document.createTextNode(' Leerzeichen'));
+    legend.append(l1, l2, l3);
+    out.appendChild(legend);
+
+    out.appendChild(el('div', 'toc-title', 'Inhalt'));
+    const toc = el('ol', 'toc');
+    groups.forEach((g, i) => {
+      const li = el('li');
+      li.appendChild(icon(g.icon));
+      const a = el('a', '', g.title);
+      a.href = '#g' + i;
+      li.append(a, el('span', 'dots'), el('span', 'cnt', String(g.items.length)));
+      toc.appendChild(li);
+    });
+    out.appendChild(toc);
+  } else if (!standalone) {
+    const head = el('div', 'doc-head compact');
+    const t = el('div');
+    t.appendChild(el('h1', '', 'Zugangsdaten'));
+    t.appendChild(el('div', 'meta', 'Stand ' + today() + ', ' + items.length + (items.length === 1 ? ' Eintrag' : ' Einträge')));
+    head.appendChild(t);
+    head.appendChild(el('div', 'stamp', 'VERTRAULICH'));
+    out.appendChild(head);
+    out.appendChild(el('div', 'band thin'));
+  }
+
+  // Zwei Spalten nur, wenn das Blatt breit genug ist
+  const twoCols = !standalone && widthMm >= 200;
+
+  if (standalone) {
+    const box = el('div', 'entries single onepage');
+    groups.forEach(g => g.items.forEach(it => box.appendChild(renderEntry(it, { mode: o.mode, compact: o.compact, standalone: true }))));
+    out.appendChild(box);
+  } else {
+    groups.forEach((g, i) => {
+      const sec = el('section', 'group');
+      sec.id = 'g' + i;
+      const h2 = el('h2');
+      const ttl = el('span', 'ttl');
+      const seal = el('span', 'seal');
+      seal.appendChild(icon(g.icon));
+      ttl.append(seal, el('span', '', g.title));
+      h2.appendChild(ttl);
+      h2.appendChild(el('small', '', g.items.length === 1 ? '1 Eintrag' : g.items.length + ' Einträge'));
+      sec.appendChild(h2);
+      const box = el('div', 'entries' + (twoCols ? '' : ' single'));
+      g.items.forEach(it => box.appendChild(renderEntry(it, { mode: o.mode, compact: o.compact, standalone: false })));
+      sec.appendChild(box);
+      out.appendChild(sec);
+    });
+  }
+
+  if (bigDoc) {
+    const foot = el('div', 'doc-foot');
+    foot.append(el('span', '', 'Erstellt mit Tresor-Ausdruck ' + APP_VERSION + ', lokal und offline'), el('span', '', 'Vertraulich'));
+    out.appendChild(foot);
+  }
+}
+
+/* A4-Bogen mit Karten im Raster und Schnittlinien */
+function renderSheets(out, groups, o) {
+  const s = SHEET[o.paper];
+  const perSheet = s.cols * s.rows;
+  const flat = [];
+  groups.forEach(g => g.items.forEach(it => flat.push(it)));
+
+  let sheet = null;
+  flat.forEach((it, i) => {
+    if (i % perSheet === 0) {
+      sheet = el('div', 'sheet');
+      sheet.style.gridTemplateColumns = 'repeat(' + s.cols + ', ' + s.w + 'mm)';
+      sheet.style.gridTemplateRows = 'repeat(' + s.rows + ', ' + s.h + 'mm)';
+      out.appendChild(sheet);
+    }
+    const cell = el('div', 'cell');
+    cell.style.fontSize = s.fs + 'pt';
+    cell.appendChild(renderEntry(it, { mode: o.mode, compact: o.compact, standalone: true }));
+    cell.appendChild(el('div', 'overflow-mark', 'Gekürzt: größeres Format oder „Kompakt“ wählen'));
+    sheet.appendChild(cell);
+  });
+  // Restliche Felder des letzten Bogens leer auffüllen, damit das Raster stimmt
+  const rest = (perSheet - flat.length % perSheet) % perSheet;
+  for (let k = 0; k < rest; k++) sheet.appendChild(el('div', 'cell empty'));
+
+  // Plausibilitätsprüfung: Passt jede Karte in ihr Feld? Abgeschnittenes wird gemeldet, nicht still gedruckt.
+  requestAnimationFrame(() => {
+    const cut = [];
+    out.querySelectorAll('.cell:not(.empty)').forEach(cell => {
+      const entry = cell.querySelector('.entry');
+      if (entry && entry.offsetHeight > cell.clientHeight - 2 * mmToPx(5) + 1) {
+        cell.classList.add('overflow');
+        cut.push(entry.querySelector('h3').firstChild.textContent);
+      }
+    });
+    if (cut.length) {
+      const w = el('div', 'warnbox', cut.length === 1
+        ? '1 Eintrag passt nicht auf die ' + o.paper + '-Karte und würde abgeschnitten:'
+        : cut.length + ' Einträge passen nicht auf die ' + o.paper + '-Karte und würden abgeschnitten:');
+      const ul = el('ul');
+      cut.forEach(n => ul.appendChild(el('li', '', n)));
+      w.appendChild(ul);
+      w.appendChild(el('div', '', 'Abhilfe: Umfang „Kompakt“ oder ein größeres Format wählen.'));
+      $('layoutwarn').appendChild(w);
+    }
+  });
+}
+
+function mmToPx(mm) { return mm * 96 / 25.4; }
+
+function clearAll() {
+  state.data = null; state.folders = new Map(); state.collections = new Map(); state.warnings = []; state.fileName = '';
+  state.selected = new Set(); state.folderIcons = new Map();
+  $('iconrows').replaceChildren();
+  const out = $('output');
+  out.replaceChildren(); out.className = ''; out.removeAttribute('style');
+  $('status').replaceChildren();
+  $('picklist').replaceChildren();
+  $('layoutwarn').replaceChildren();
+  $('search').value = '';
+  $('file').value = '';
+  $('btnPrint').disabled = true;
+  setLocked(true);
+}
+
+/* ===== Ereignisse ===== */
+document.querySelectorAll('.appver').forEach(e => e.textContent = APP_VERSION);
+
+function handleFile(file) {
+  clearAll();
+  loadFile(file).catch(err => {
+    clearAll();
+    showError(err instanceof UserError ? err.message : 'Die Datei konnte nicht verarbeitet werden: ' + err.message, err);
+  });
+}
+
+function safe(fn) {
+  return (...a) => { try { fn(...a); } catch (e) { showError('Fehler beim Aufbereiten: ' + e.message, e); } };
+}
+
+$('file').addEventListener('change', e => handleFile(e.target.files[0]));
+['grouping', 'detail', 'onePerPage'].forEach(id => $(id).addEventListener('change', safe(update)));
+document.querySelectorAll('input[name=scope], input[name=layout], input[name=orient]').forEach(r => r.addEventListener('change', safe(update)));
+
+// Kleine Formate: standardmäßig ein Eintrag pro Seite (bleibt änderbar)
+document.querySelectorAll('input[name=paper]').forEach(r => r.addEventListener('change', safe(() => {
+  const p = radio('paper');
+  $('onePerPage').checked = (p === 'A6' || p === 'A7');
+  update();
+})));
+
+$('search').addEventListener('input', safe(renderPicklist));
+$('btnSelHits').addEventListener('click', safe(() => { currentHits().forEach(i => state.selected.add(i)); renderPicklist(); update(); }));
+$('btnSelNone').addEventListener('click', safe(() => { state.selected.clear(); renderPicklist(); update(); }));
+$('btnPrint').addEventListener('click', () => window.print());
+$('btnHelp').addEventListener('click', () => $('help').showModal());
+$('btnHelpClose').addEventListener('click', () => $('help').close());
+// Klick auf den abgedunkelten Hintergrund schließt die Hilfe
+$('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });
+$('btnClear').addEventListener('click', clearAll);
+
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+// Versehentliches Ablegen neben der Zone soll die Datei nicht im Browser öffnen
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => e.preventDefault());
+</script>
+</body>
+</html>
