@@ -13,6 +13,7 @@ Eine einzige HTML-Datei, die offline im Browser läuft. Keine Installation, kein
 - **Kategorisierter Ausdruck** nach Ordnern oder Eintragstyp, mit Inhaltsverzeichnis und Kategorie-Symbolen
 - **Alle Eintragstypen**: Anmeldungen, Zahlungskarten, Identitäten, sichere Notizen, SSH-Schlüssel, dazu eigene Felder, TOTP-Schlüssel, frühere Passwörter und Metadaten
 - **Einzelne Einträge auswählen** mit Suche
+- **Vor dem Druck bearbeiten**: Texte ändern, Websites ergänzen, einzelne Felder (z. B. TOTP-Schlüssel oder Notizen) vom Druck ausnehmen. Änderungen gelten nur für den Ausdruck.
 - **Formate**: A4, A5, A6, A7, US Letter, Karteikarten 4×6″ und 3×5″, direkt oder als **Schneidebogen** mit Schnittlinien
 - **Umfang „Kompakt“** für kleine Karten
 - **Lesbare Passwörter**: Ziffern blau, Sonderzeichen rot, Leerzeichen als `␣`, Zeichenanzahl unter jedem Passwort
@@ -82,6 +83,7 @@ A single HTML file that runs offline in your browser. No installation, no server
 - **Categorized printout** by folder or entry type, with table of contents and category icons
 - **All entry types**: logins, payment cards, identities, secure notes, SSH keys, plus custom fields, TOTP keys, previous passwords and metadata
 - **Select single entries** with search
+- **Edit before printing**: change text, add websites, leave single fields (e.g. TOTP key or notes) off the printout. Changes apply to the printout only.
 - **Formats**: US Letter, 4×6″ and 3×5″ index cards, A4, A5, A6, A7, printed directly or as a **cut sheet** with cutting lines
 - **“Compact” detail level** for small cards
 - **Readable passwords**: digits in blue, symbols in red, spaces shown as `␣`, character count below each password

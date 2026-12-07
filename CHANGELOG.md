@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 – 07.12.2026
+- Einträge vor dem Druck bearbeiten: Stift pro Eintrag öffnet ein Formular je Eintragstyp (Name, Zugangsdaten, Websites, Karten- und Identitätsfelder, SSH-Schlüssel, Notizen, eigene Felder).
+- Häkchen „Drucken“ pro Feld, auch für frühere Passwörter, Passkeys und Metadaten.
+- Geänderte Einträge in der Vorschau markiert (nicht im Ausdruck); Verwerfen einzeln oder alle.
+- Prüfung von Ablaufmonat und -jahr bei Karten.
+- Hilfe-Abschnitt dazu auf Deutsch und Englisch.
+- Edit entries before printing, per-field print toggles, help section in English and German.
+
 ## 1.5.0 – 06.12.2026
 - Zweisprachig Deutsch/Englisch mit automatischer Erkennung und Umschalter; alle Texte in einem Wörterbuch-Block (`I18N`), weitere Sprachen per Pull Request möglich.
 - Neue Formate US Letter sowie Karteikarten 4×6″ und 3×5″, auch als Letter-Schneidebogen. Standardformat Letter in USA, Kanada und Mexiko.

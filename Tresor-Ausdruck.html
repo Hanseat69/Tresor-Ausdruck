@@ -12,6 +12,9 @@
   https://github.com/Hanseat69/Tresor-Ausdruck
 
   Changelog
+  1.6.0 (07.12.2026) Einträge vor dem Druck bearbeiten: Stift pro Eintrag, Formular je Eintragstyp, Häkchen „Drucken“
+                     pro Feld, Markierung geänderter Einträge, Verwerfen einzeln oder alle, Prüfung von Ablaufmonat/-jahr;
+                     Hilfe-Abschnitt auf Deutsch und Englisch.
   1.5.0 (06.12.2026) Zweisprachig Deutsch/Englisch mit automatischer Erkennung und Umschalter; alle Texte in einem
                      Wörterbuch-Block (I18N), weitere Sprachen per Pull Request möglich. Neue Formate US Letter und
                      Karteikarten 4×6″ und 3×5″, auch als Letter-Schneidebogen. Englische Stichwörter für Ordner-Symbole.
@@ -164,10 +167,10 @@
   #errorbar button { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 4px; border: 1px solid var(--line); background: #fff; cursor: pointer; margin-right: 6px; }
 
   /* Hilfe-Dialog */
-  dialog#help { width: min(680px, calc(100% - 24px)); max-height: calc(100vh - 48px); padding: 0; border: none; border-radius: 6px;
+  dialog.modal { width: min(680px, calc(100% - 24px)); max-height: calc(100vh - 48px); padding: 0; border: none; border-radius: 6px;
                 box-shadow: 0 20px 60px rgba(10,30,25,.35); color: var(--text); overflow: hidden; }
-  dialog#help[open] { display: flex; flex-direction: column; }
-  dialog#help::backdrop { background: rgba(20,35,32,.55); }
+  dialog.modal[open] { display: flex; flex-direction: column; }
+  dialog.modal::backdrop { background: rgba(20,35,32,.55); }
   .help-head { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; background: var(--green); color: #fff; overflow: hidden; }
   .help-head::before { content: ""; position: absolute; inset: 0; background: var(--band-light) repeat-x center / auto 100%; opacity: .15; }
   .help-head > * { position: relative; }
@@ -183,6 +186,40 @@
   .helptable th { text-align: left; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--muted); border-bottom: 1.5px solid var(--green); padding: 4px 8px 4px 0; }
   .helptable td { border-bottom: 1px solid var(--line-soft); padding: 4px 8px 4px 0; }
   .help-foot { margin-top: 20px; padding-top: 10px; border-top: 1px solid var(--line-soft); font-size: 12.5px; color: var(--muted); }
+
+  /* Bearbeiten */
+  .editbtn { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink);
+             display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .editbtn:hover { background: #EEF4F2; border-color: var(--green); color: var(--green); }
+  .editbtn svg.ico { width: 15px; height: 15px; }
+  .editbadge + .editbtn { margin-left: 6px; }
+  .editbadge { margin-left: auto; flex: none; font-size: 11px; font-family: var(--f-display); color: #fff; background: var(--ink); border-radius: 999px; padding: 1px 7px; }
+  .entry.edited { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .editsum { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; font-size: 13px; color: var(--ink); margin: 10px 0 0; }
+  dialog#editor { width: min(720px, calc(100% - 24px)); }
+  .ed-body { padding: 10px 22px 6px; overflow-y: auto; }
+  .ed-note { font-size: 12.5px; color: var(--muted); margin: 0 0 10px; }
+  .ed-grid { display: grid; grid-template-columns: 150px minmax(0, 1fr) 70px; gap: 6px 10px; align-items: start; }
+  .ed-grid .hd { font-family: var(--f-display); font-stretch: 87.5%; font-size: 12.5px; color: var(--muted); border-bottom: 1.5px solid var(--green); padding-bottom: 3px; }
+  .ed-grid .hd.prh { text-align: center; }
+  .ed-grid .sec { grid-column: 1 / -1; font-family: var(--f-display); font-stretch: 87.5%; font-weight: 600; color: var(--green); margin-top: 8px; }
+  .ed-grid .lb { font-family: var(--f-display); font-stretch: 87.5%; font-size: 13px; color: var(--muted); padding-top: 7px; overflow-wrap: anywhere; }
+  .ed-grid input[type=text], .ed-grid textarea, .ed-grid select { width: 100%; font: inherit; font-size: 13.5px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--text); }
+  .ed-grid input.lbinput { font-family: var(--f-display); font-size: 13px; }
+  .ed-grid input.mono, .ed-grid textarea.mono { font-family: var(--f-mono); letter-spacing: .03em; }
+  .ed-grid textarea { min-height: 64px; resize: vertical; }
+  .ed-grid .fixed { padding-top: 7px; font-size: 13px; color: var(--muted); }
+  .ed-grid .pr { display: grid; place-items: center; padding-top: 6px; }
+  .ed-grid .pr input { width: 18px; height: 18px; }
+  .ed-grid .off { opacity: .45; }
+  .ed-grid .err { grid-column: 1 / -1; padding-left: 160px; color: var(--seal); font-size: 12.5px; margin-top: -2px; }
+  .ed-add { grid-column: 2 / 3; justify-self: start; }
+  .ed-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 22px 16px; border-top: 1px solid var(--line-soft); }
+  .ed-foot .btn { width: auto; }
+  .ed-foot .spacer { flex: 1; }
+  .btn.secondary { background: #fff; color: var(--green); }
+  .btn.reset { background: transparent; border-color: transparent; color: var(--seal); font-size: 14px; padding: 8px 4px; display: inline-flex; gap: 6px; align-items: center; }
+  @media (max-width: 600px) { .ed-grid { grid-template-columns: 1fr 54px; } .ed-grid .lb { grid-column: 1 / -1; padding-top: 4px; } .ed-grid .hd:first-child { display: none; } .ed-grid .err { padding-left: 0; } .ed-add { grid-column: 1 / 2; } }
 
   /* Vorschau: Papier auf der Arbeitsfläche */
   .stage { padding: 32px 24px 60px; overflow-x: auto; }
@@ -297,6 +334,7 @@
     #output.size-s { font-size: 8.5pt; }
     #output.size-xs { font-size: 7.5pt; }
     .sheet { margin: 0; box-shadow: none; }
+    .entry.edited { outline: none; }
     a { color: inherit; text-decoration: none; }
   }
 </style>
@@ -394,11 +432,15 @@
     <section class="step locked" id="stepPrint">
       <h2><span class="n">4</span><span data-i18n="step4"></span></h2>
       <button type="button" class="btn primary" id="btnPrint" disabled data-i18n="print"></button>
+      <div class="editsum hidden" id="editSum">
+        <span id="editCount"></span>
+        <button type="button" class="linkbtn" id="btnDiscardAll" data-i18n="edit.discardAll"></button>
+      </div>
       <button type="button" class="btn quiet" id="btnClear" data-i18n="clear"></button>
     </section>
   </aside>
 
-  <dialog id="help" class="no-print" aria-labelledby="helpTitle">
+  <dialog id="help" class="modal no-print" aria-labelledby="helpTitle">
     <div class="help-head">
       <h2 id="helpTitle" data-i18n="help.title"></h2>
       <button type="button" class="closebtn" id="btnHelpClose" data-i18n="help.close"></button>
@@ -430,6 +472,17 @@
         <li><b>Umfang Kompakt</b> lässt Notizen, frühere Passwörter und Metadaten weg. Gut für kleine Karten.</li>
         <li><b>Symbole der Ordner</b> werden aus dem Ordnernamen erkannt (deutsch und englisch). Passt eines nicht, kannst du es ändern.</li>
       </ul>
+      <h3>Einträge vor dem Druck bearbeiten</h3>
+      <ul>
+        <li>In der Vorschau hat jeder Eintrag oben rechts einen <b>Stift</b>. Er öffnet ein Formular mit allen Feldern des Eintrags. Der Stift wird nicht mitgedruckt.</li>
+        <li>Ändere Texte direkt im Formular, zum Beispiel einen Namen, eine Notiz oder ein Passwort. Mit „Website hinzufügen“ ergänzt du weitere Adressen.</li>
+        <li>Das Häkchen <b>Drucken</b> neben jedem Feld bestimmt, ob es auf dem Papier erscheint. So lässt du etwa den TOTP-Schlüssel, frühere Passwörter oder die Metadaten weg.</li>
+        <li><b>Übernehmen</b> speichert die Änderung für diesen Ausdruck. Geänderte Einträge sind in der Vorschau blau umrandet und mit „geändert“ markiert, im Ausdruck nicht.</li>
+        <li><b>Original wiederherstellen</b> im Formular setzt einen einzelnen Eintrag zurück. <b>Alle Änderungen verwerfen</b> in Schritt 4 setzt alle zurück.</li>
+        <li>Die Änderungen gelten <b>nur für den Ausdruck</b>. Sie werden nicht in Bitwarden gespeichert und sind weg, sobald du die Seite schließt oder eine andere Datei lädst. Echte Korrekturen trägst du in Bitwarden ein.</li>
+        <li>Bei Karten prüft das Tool Ablaufmonat (1 bis 12) und Ablaufjahr (zwei- oder vierstellig) und übernimmt unplausible Werte nicht.</li>
+      </ul>
+
       <h3>Formate</h3>
       <table class="helptable">
         <thead><tr><th>Format</th><th>Eigenes Papier</th><th>Schneidebogen</th></tr></thead>
@@ -483,6 +536,17 @@
         <li><b>Detail: Compact</b> leaves out notes, previous passwords and metadata. Good for small cards.</li>
         <li><b>Folder icons</b> are detected from the folder name (English and German). If one doesn’t fit, you can change it.</li>
       </ul>
+      <h3>Editing entries before printing</h3>
+      <ul>
+        <li>In the preview, every entry has a <b>pencil</b> in its top right corner. It opens a form with all fields of the entry. The pencil is not printed.</li>
+        <li>Change text directly in the form, for example a name, a note or a password. Use “Add website” to add more addresses.</li>
+        <li>The <b>Print</b> checkbox next to each field decides whether it appears on paper. For example, you can leave out the TOTP key, previous passwords or the metadata.</li>
+        <li><b>Apply</b> keeps the change for this printout. Edited entries have a blue outline and an “edited” label in the preview, but not on paper.</li>
+        <li><b>Restore original</b> in the form resets a single entry. <b>Discard all changes</b> in step 4 resets all of them.</li>
+        <li>Changes apply <b>to the printout only</b>. They are not saved to Bitwarden and are gone once you close the page or load another file. Make real corrections in Bitwarden.</li>
+        <li>For cards, the tool checks the expiration month (1 to 12) and year (two or four digits) and does not accept implausible values.</li>
+      </ul>
+
       <h3>Formats</h3>
       <table class="helptable">
         <thead><tr><th>Format</th><th>Own paper</th><th>Cut sheet</th></tr></thead>
@@ -511,6 +575,23 @@
     </div>
   </dialog>
 
+  <dialog id="editor" class="modal no-print" aria-labelledby="edTitle">
+    <div class="help-head">
+      <h2 id="edTitle"></h2>
+      <button type="button" class="closebtn" id="btnEdClose" data-i18n="edit.cancel"></button>
+    </div>
+    <div class="ed-body">
+      <p class="ed-note" data-i18n="edit.note"></p>
+      <div class="ed-grid" id="edGrid"></div>
+    </div>
+    <div class="ed-foot">
+      <button type="button" class="btn reset" id="btnEdReset"></button>
+      <span class="spacer"></span>
+      <button type="button" class="btn secondary" id="btnEdCancel" data-i18n="edit.cancel"></button>
+      <button type="button" class="btn primary" id="btnEdApply" data-i18n="edit.apply"></button>
+    </div>
+  </dialog>
+
   <main class="stage">
     <div class="empty-stage no-print" id="emptyStage">
       <div class="rosette"></div>
@@ -525,7 +606,7 @@
 'use strict';
 
 /* ===== Version: einzige Quelle ===== */
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 
 /* =====================================================================================================
    Texte / Translations
@@ -621,7 +702,18 @@ const I18N = {
     'cat.graduation-cap': 'Bildung', 'cat.flag': 'Verein', 'cat.user-round': 'Privat', 'cat.baby': 'Kinder', 'cat.paw-print': 'Haustiere',
     'cat.utensils': 'Essen', 'cat.dumbbell': 'Sport', 'cat.newspaper': 'Nachrichten und Abos', 'cat.camera': 'Fotos',
     'cat.wrench': 'Werkzeuge und Dienste', 'cat.globe': 'Web', 'cat.lock-keyhole': 'Sicherheit', 'cat.star': 'Wichtig',
-    'cat.tag': 'Sonstiges', 'cat.folder': 'Ordner (neutral)', 'cat.folder-x': 'Ordner unbekannt'
+    'cat.tag': 'Sonstiges', 'cat.folder': 'Ordner (neutral)', 'cat.folder-x': 'Ordner unbekannt',
+    'edit.button': '„{name}“ bearbeiten', 'edit.badge': 'geändert', 'edit.title': '{name} bearbeiten',
+    'edit.note': 'Änderungen gelten nur für diesen Ausdruck. Sie werden nicht in Bitwarden gespeichert und gehen beim Schließen der Seite verloren.',
+    'edit.colField': 'Feld', 'edit.colValue': 'Inhalt', 'edit.colPrint': 'Drucken',
+    'edit.apply': 'Übernehmen', 'edit.cancel': 'Abbrechen', 'edit.reset': 'Original wiederherstellen',
+    'edit.addUrl': 'Website hinzufügen', 'edit.secMain': 'Daten', 'edit.secFields': 'Eigene Felder', 'edit.secMore': 'Weitere Angaben',
+    'edit.fieldValue': 'Wert von „{name}“', 'edit.fieldName': 'Name des Felds', 'edit.linkedFixed': 'Verknüpftes Feld, nicht änderbar',
+    'edit.history1': '1 früheres Passwort', 'edit.historyN': '{n} frühere Passwörter', 'edit.passkeys1': '1 Passkey', 'edit.passkeysN': '{n} Passkeys', 'edit.metaLabel': 'Metadaten', 'edit.meta': 'Erstellt, Geändert, Sammlungen und weitere Daten',
+    'edit.errMonth': 'Der Ablaufmonat muss eine Zahl von 1 bis 12 sein.', 'edit.errYear': 'Das Ablaufjahr muss zwei- oder vierstellig sein.',
+    'edit.count1': '1 Eintrag bearbeitet.', 'edit.countN': '{n} Einträge bearbeitet.',
+    'edit.discardAll': 'Alle Änderungen verwerfen', 'edit.confirmDiscard': 'Alle Änderungen an {n} Einträgen verwerfen?',
+    'l.name': 'Name', 'l.expMonth': 'Ablaufmonat', 'l.expYear': 'Ablaufjahr', 'l.favorite': 'Favorit'
   },
 
   en: {
@@ -708,7 +800,18 @@ const I18N = {
     'cat.graduation-cap': 'Education', 'cat.flag': 'Clubs', 'cat.user-round': 'Personal', 'cat.baby': 'Kids', 'cat.paw-print': 'Pets',
     'cat.utensils': 'Food', 'cat.dumbbell': 'Sports', 'cat.newspaper': 'News and subscriptions', 'cat.camera': 'Photos',
     'cat.wrench': 'Tools and services', 'cat.globe': 'Web', 'cat.lock-keyhole': 'Security', 'cat.star': 'Important',
-    'cat.tag': 'Other', 'cat.folder': 'Folder (neutral)', 'cat.folder-x': 'Unknown folder'
+    'cat.tag': 'Other', 'cat.folder': 'Folder (neutral)', 'cat.folder-x': 'Unknown folder',
+    'edit.button': 'Edit “{name}”', 'edit.badge': 'edited', 'edit.title': 'Edit {name}',
+    'edit.note': 'Changes apply to this printout only. They are not saved to Bitwarden and are lost when you close the page.',
+    'edit.colField': 'Field', 'edit.colValue': 'Content', 'edit.colPrint': 'Print',
+    'edit.apply': 'Apply', 'edit.cancel': 'Cancel', 'edit.reset': 'Restore original',
+    'edit.addUrl': 'Add website', 'edit.secMain': 'Data', 'edit.secFields': 'Custom fields', 'edit.secMore': 'More details',
+    'edit.fieldValue': 'Value of “{name}”', 'edit.fieldName': 'Field name', 'edit.linkedFixed': 'Linked field, cannot be changed',
+    'edit.history1': '1 previous password', 'edit.historyN': '{n} previous passwords', 'edit.passkeys1': '1 passkey', 'edit.passkeysN': '{n} passkeys', 'edit.metaLabel': 'Metadata', 'edit.meta': 'Created, modified, collections and additional data',
+    'edit.errMonth': 'The expiration month must be a number from 1 to 12.', 'edit.errYear': 'The expiration year must have two or four digits.',
+    'edit.count1': '1 entry edited.', 'edit.countN': '{n} entries edited.',
+    'edit.discardAll': 'Discard all changes', 'edit.confirmDiscard': 'Discard all changes to {n} entries?',
+    'l.name': 'Name', 'l.expMonth': 'Expiration month', 'l.expYear': 'Expiration year', 'l.favorite': 'Favorite'
   }
 };
 
@@ -814,6 +917,8 @@ function rosette(colorA, colorB) {
 
 /* ===== Symbole (Lucide 1.88.0, eingebettet; Lizenz siehe Kopfkommentar) ===== */
 const ICONS = {
+  "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /><path d=\"m15 5 4 4\" />",
+  "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" />",
   "key-round": "<path d=\"M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z\" /><circle cx=\"16.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\" />",
   "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\" /><line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\" /><path d=\"M6 14h2\" />",
   "id-card": "<path d=\"M13 19a4 4 0 0 0-8 0\" /><path d=\"M16 10h2\" /><path d=\"M16 14h2\" /><circle cx=\"9\" cy=\"12\" r=\"3\" /><rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\" />",
@@ -992,7 +1097,62 @@ const SHEET = {
 };
 
 /* ===== Zustand ===== */
-const state = { data: null, fileName: '', folders: new Map(), collections: new Map(), warnings: [], selected: new Set(), folderIcons: new Map() };
+const state = { data: null, fileName: '', folders: new Map(), collections: new Map(), warnings: [], selected: new Set(), folderIcons: new Map(),
+  edits: new Map(),    // Index → bearbeitete Kopie des Eintrags (Original in state.data bleibt unverändert)
+  hidden: new Map() }; // Index → Set der Feldpfade, die nicht gedruckt werden sollen
+
+/* ===== Bearbeitungen anwenden ===== */
+const idxOf = new WeakMap();      // dargestellter Eintrag → Index in state.data
+const metaHidden = new WeakSet(); // Einträge, deren Metadaten nicht gedruckt werden
+
+function baseItem(i) { return state.edits.get(i) ?? state.data[i]; }
+function isEdited(i) { return state.edits.has(i) || (state.hidden.has(i) && state.hidden.get(i).size > 0); }
+function editedCount() {
+  const s = new Set([...state.edits.keys()]);
+  state.hidden.forEach((set, i) => { if (set.size) s.add(i); });
+  return s.size;
+}
+
+function getPath(o, path) {
+  return path.split('.').reduce((c, k) => (c === null || c === undefined ? undefined : c[k]), o);
+}
+function setPath(o, path, v, create) {
+  const p = path.split('.');
+  let c = o;
+  for (let k = 0; k < p.length - 1; k++) {
+    if (c[p[k]] === null || c[p[k]] === undefined || typeof c[p[k]] !== 'object') {
+      if (!create) return;
+      c[p[k]] = {};
+    }
+    c = c[p[k]];
+  }
+  c[p[p.length - 1]] = v;
+}
+
+/* Eintrag so, wie er gedruckt wird: Bearbeitung übernommen, ausgeblendete Felder geleert */
+function viewItem(i) {
+  const b = baseItem(i);
+  const hid = state.hidden.get(i);
+  let v = b;
+  if (hid && hid.size) {
+    v = structuredClone(b);
+    hid.forEach(path => { if (path === 'meta') metaHidden.add(v); else setPath(v, path, null, false); });
+  }
+  idxOf.set(v, i);
+  return v;
+}
+
+/* Vergleich ohne leere Werte, damit „leer“ und „nicht vorhanden“ als gleich gelten */
+function normalize(v) {
+  if (Array.isArray(v)) return v.map(x => (isEmpty(x) ? null : normalize(x)));
+  if (v && typeof v === 'object') {
+    const o = {};
+    Object.keys(v).sort().forEach(k => { if (!isEmpty(v[k])) o[k] = normalize(v[k]); });
+    return o;
+  }
+  return v;
+}
+function sameData(a, b) { return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b)); }
 
 /* ===== Hilfsfunktionen ===== */
 function isEmpty(v) {
@@ -1162,8 +1322,8 @@ function searchText(it) {
 function currentHits() {
   const q = $('search').value.trim().toLowerCase();
   const idx = state.data.map((_, i) => i);
-  const hits = q ? idx.filter(i => searchText(state.data[i]).includes(q)) : idx;
-  return hits.sort((a, b) => collator.compare(itemName(state.data[a]), itemName(state.data[b])));
+  const hits = q ? idx.filter(i => searchText(baseItem(i)).includes(q)) : idx;
+  return hits.sort((a, b) => collator.compare(itemName(baseItem(a)), itemName(baseItem(b))));
 }
 
 function renderPicklist() {
@@ -1173,7 +1333,7 @@ function renderPicklist() {
   const hits = currentHits();
   if (!hits.length) { list.appendChild(el('div', 'none', t('sel.noHits'))); return; }
   hits.forEach(i => {
-    const it = state.data[i];
+    const it = baseItem(i);
     const lab = el('label');
     const cb = el('input');
     cb.type = 'checkbox';
@@ -1360,6 +1520,20 @@ function renderEntry(it, ctx) {
   if (it.favorite) h3.appendChild(el('span', 'fav', '★'));
   htext.appendChild(h3);
   head.append(tico, htext);
+  const ix = idxOf.get(it);
+  if (ix !== undefined) {
+    if (isEdited(ix)) {
+      art.classList.add('edited');
+      head.appendChild(el('span', 'editbadge no-print', t('edit.badge')));
+    }
+    const eb = el('button', 'editbtn no-print');
+    eb.type = 'button';
+    eb.title = t('edit.button', { name: itemName(it) });
+    eb.setAttribute('aria-label', eb.title);
+    eb.appendChild(icon('pencil'));
+    eb.addEventListener('click', safe(() => openEditor(ix)));
+    head.appendChild(eb);
+  }
   art.appendChild(head);
 
   const body = el('div', 'body');
@@ -1379,8 +1553,8 @@ function renderEntry(it, ctx) {
   if (!ctx.compact || it.type === 2) addRow(tb, t('l.notes'), it.notes, { pre: true, sep: tb.childNodes.length > 0 });
   renderFields(tb, it.fields);
 
-  if (!ctx.compact) {
-    renderHistory(tb, it.passwordHistory);
+  if (!ctx.compact) renderHistory(tb, it.passwordHistory);
+  if (!ctx.compact && !metaHidden.has(it)) {
     const meta = [];
     if (ctx.mode === 'type' && !ctx.standalone) meta.push([t('l.folder'), folderTitle(it.folderId)]);
     if (Array.isArray(it.collectionIds) && it.collectionIds.length) {
@@ -1499,7 +1673,8 @@ function render(o) {
   out.removeAttribute('style');
   $('layoutwarn').replaceChildren();
 
-  const items = o.scope === 'selected' ? state.data.filter((_, i) => state.selected.has(i)) : state.data;
+  const all = state.data.map((_, i) => i);
+  const items = (o.scope === 'selected' ? all.filter(i => state.selected.has(i)) : all).map(viewItem);
   $('btnPrint').disabled = items.length === 0;
   if (!items.length) {
     const empty = el('div', 'empty-stage no-print');
@@ -1654,7 +1829,10 @@ function mmToPx(mm) { return mm * 96 / 25.4; }
 
 function clearAll() {
   state.data = null; state.folders = new Map(); state.collections = new Map(); state.warnings = []; state.fileName = '';
-  state.selected = new Set(); state.folderIcons = new Map();
+  state.selected = new Set(); state.folderIcons = new Map(); state.edits = new Map(); state.hidden = new Map();
+  if ($('editor').open) $('editor').close();
+  edState = null;
+  renderEditSum();
   $('iconrows').replaceChildren();
   const out = $('output');
   out.replaceChildren(); out.className = ''; out.removeAttribute('style');
@@ -1665,6 +1843,220 @@ function clearAll() {
   $('file').value = '';
   $('btnPrint').disabled = true;
   setLocked(true);
+}
+
+/* ===== Editor: Eintrag vor dem Druck bearbeiten ===== */
+let edState = null; // { idx, draft, hidden:Set, errors:Map(path → Element) }
+
+function openEditor(i) {
+  edState = { idx: i, draft: structuredClone(baseItem(i)), hidden: new Set(state.hidden.get(i) || []), errors: new Map() };
+  buildEditor();
+  $('editor').showModal();
+}
+
+function closeEditor() {
+  if ($('editor').open) $('editor').close();
+  edState = null;
+}
+
+function buildEditor() {
+  const d = edState.draft;
+  $('edTitle').textContent = t('edit.title', { name: itemName(baseItem(edState.idx)) });
+  const reset = $('btnEdReset');
+  reset.replaceChildren(icon('rotate-ccw'), document.createTextNode(t('edit.reset')));
+  reset.classList.toggle('hidden', !isEdited(edState.idx));
+
+  const g = $('edGrid');
+  g.replaceChildren();
+  edState.errors = new Map();
+  g.append(el('div', 'hd', t('edit.colField')), el('div', 'hd', t('edit.colValue')), el('div', 'hd prh', t('edit.colPrint')));
+  g.appendChild(el('div', 'sec', t('edit.secMain')));
+
+  edRow(g, t('l.name'), 'name', { noPrint: true });
+  if (d.type === 1) {
+    edRow(g, t('l.username'), 'login.username', { mono: true });
+    edRow(g, t('l.password'), 'login.password', { mono: true });
+    edRow(g, t('l.totp'), 'login.totp', { mono: true });
+    const uris = (d.login && Array.isArray(d.login.uris)) ? d.login.uris : [];
+    uris.forEach((u, n) => {
+      if (!u) return;
+      edRow(g, uris.length > 1 ? t('l.websiteN', { n: n + 1 }) : t('l.website'), 'login.uris.' + n + '.uri', { mono: true, hideKey: 'login.uris.' + n });
+    });
+    const add = el('button', 'linkbtn ed-add', t('edit.addUrl'));
+    add.type = 'button';
+    add.addEventListener('click', safe(() => {
+      if (!d.login || typeof d.login !== 'object') d.login = {};
+      if (!Array.isArray(d.login.uris)) d.login.uris = [];
+      d.login.uris.push({ match: null, uri: '' });
+      buildEditor();
+      const inputs = $('edGrid').querySelectorAll('input[data-path^="login.uris."]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }));
+    g.append(el('div'), add, el('div'));
+  } else if (d.type === 3) {
+    edRow(g, t('l.cardholder'), 'card.cardholderName');
+    edRow(g, t('l.brand'), 'card.brand');
+    edRow(g, t('l.number'), 'card.number', { mono: true });
+    edRow(g, t('l.expMonth'), 'card.expMonth', { mono: true });
+    edRow(g, t('l.expYear'), 'card.expYear', { mono: true });
+    edRow(g, t('l.code'), 'card.code', { mono: true });
+  } else if (d.type === 4) {
+    IDENTITY_FIELDS.forEach(k => edRow(g, t('id.' + k), 'identity.' + k));
+  } else if (d.type === 5) {
+    edRow(g, t('l.fingerprint'), 'sshKey.keyFingerprint', { mono: true });
+    edRow(g, t('l.pubkey'), 'sshKey.publicKey', { mono: true, multiline: true });
+    edRow(g, t('l.privkey'), 'sshKey.privateKey', { mono: true, multiline: true });
+  }
+  edRow(g, t('l.notes'), 'notes', { multiline: true });
+
+  if (Array.isArray(d.fields) && d.fields.some(Boolean)) {
+    g.appendChild(el('div', 'sec', t('edit.secFields')));
+    d.fields.forEach((f, j) => {
+      if (!f) return;
+      edFieldRow(g, f, j);
+    });
+  }
+
+  const more = [];
+  if (Array.isArray(d.passwordHistory) && d.passwordHistory.length) more.push([t('l.history'), (d.passwordHistory.length === 1 ? t('edit.history1') : t('edit.historyN', { n: d.passwordHistory.length })), 'passwordHistory']);
+  if (d.login && Array.isArray(d.login.fido2Credentials) && d.login.fido2Credentials.length) more.push([t('l.passkey'), (d.login.fido2Credentials.length === 1 ? t('edit.passkeys1') : t('edit.passkeysN', { n: d.login.fido2Credentials.length })), 'login.fido2Credentials']);
+  more.push([t('edit.metaLabel'), t('edit.meta'), 'meta']);
+  g.appendChild(el('div', 'sec', t('edit.secMore')));
+  more.forEach(([label, text, key]) => {
+    g.append(el('div', 'lb', label));
+    const fx = el('div', 'fixed', text);
+    g.appendChild(fx);
+    g.appendChild(printToggle(key, [fx], label));
+  });
+}
+
+/* Eine Zeile: Feldname, Eingabe, Häkchen „Drucken“ */
+function edRow(g, label, path, opts = {}) {
+  const id = 'ed_' + path.replace(/\W/g, '_');
+  const lb = el('label', 'lb', label);
+  lb.htmlFor = id;
+  const val = getPath(edState.draft, path);
+  const input = el(opts.multiline ? 'textarea' : 'input', opts.mono ? 'mono' : '');
+  if (!opts.multiline) input.type = 'text';
+  input.id = id;
+  input.dataset.path = path;
+  input.value = (val === null || val === undefined) ? '' : String(val);
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.addEventListener('input', () => {
+    setPath(edState.draft, path, input.value, true);
+    clearEdError(path);
+  });
+  g.append(lb, input);
+  if (opts.noPrint) g.appendChild(el('div'));
+  else g.appendChild(printToggle(opts.hideKey || path, [input], label));
+}
+
+function edFieldRow(g, f, j) {
+  const base = 'fields.' + j;
+  const name = el('input', 'lbinput');
+  name.type = 'text';
+  name.value = f.name || '';
+  name.placeholder = t('edit.fieldName');
+  name.setAttribute('aria-label', t('edit.fieldName'));
+  name.addEventListener('input', () => { edState.draft.fields[j].name = name.value; });
+  let valueEl;
+  if (f.type === 2) {
+    valueEl = el('select');
+    [['true', t('l.yes')], ['false', t('l.no')]].forEach(([v, txt]) => {
+      const o = el('option', '', txt); o.value = v;
+      if (String(f.value) === v) o.selected = true;
+      valueEl.appendChild(o);
+    });
+    valueEl.addEventListener('change', () => { edState.draft.fields[j].value = valueEl.value; });
+  } else if (f.type === 3) {
+    valueEl = el('div', 'fixed', t('l.linked', { f: linkedName(f.linkedId) }) + '. ' + t('edit.linkedFixed') + '.');
+  } else {
+    valueEl = el('input', 'mono');
+    valueEl.type = 'text';
+    valueEl.value = f.value ?? '';
+    valueEl.spellcheck = false;
+    valueEl.autocomplete = 'off';
+    valueEl.addEventListener('input', () => { edState.draft.fields[j].value = valueEl.value; });
+  }
+  valueEl.setAttribute('aria-label', t('edit.fieldValue', { name: f.name || '' }));
+  g.append(name, valueEl, printToggle(base, [name, valueEl], f.name || t('field.noName')));
+}
+
+function printToggle(key, dimEls, label) {
+  const wrap = el('div', 'pr');
+  const cb = el('input');
+  cb.type = 'checkbox';
+  cb.checked = !edState.hidden.has(key);
+  cb.setAttribute('aria-label', t('edit.colPrint') + ': ' + label);
+  const sync = () => dimEls.forEach(e => e.classList.toggle('off', !cb.checked));
+  cb.addEventListener('change', () => {
+    if (cb.checked) edState.hidden.delete(key); else edState.hidden.add(key);
+    sync();
+  });
+  sync();
+  wrap.appendChild(cb);
+  return wrap;
+}
+
+function showEdError(path, msg) {
+  const input = $('edGrid').querySelector('[data-path="' + path + '"]');
+  if (!input) return;
+  // Meldung als eigene Rasterzeile direkt unter der Eingabe (nach der Häkchen-Spalte)
+  const err = el('div', 'err', msg);
+  (input.nextElementSibling || input).after(err);
+  edState.errors.set(path, [err]);
+  input.setAttribute('aria-invalid', 'true');
+}
+function clearEdError(path) {
+  const e = edState && edState.errors.get(path);
+  if (!e) return;
+  e.forEach(x => x.remove());
+  edState.errors.delete(path);
+  const input = $('edGrid').querySelector('[data-path="' + path + '"]');
+  if (input) input.removeAttribute('aria-invalid');
+}
+
+/* Plausibilitätsprüfung: unplausible Werte werden gemeldet und nicht übernommen */
+function validateEditor() {
+  const d = edState.draft;
+  [...edState.errors.keys()].forEach(clearEdError);
+  let firstBad = null;
+  if (d.type === 3 && d.card) {
+    const m = String(d.card.expMonth ?? '').trim();
+    if (m !== '' && !(/^\d{1,2}$/.test(m) && +m >= 1 && +m <= 12)) { showEdError('card.expMonth', t('edit.errMonth')); firstBad = firstBad || 'card.expMonth'; }
+    const y = String(d.card.expYear ?? '').trim();
+    if (y !== '' && !/^(\d{2}|\d{4})$/.test(y)) { showEdError('card.expYear', t('edit.errYear')); firstBad = firstBad || 'card.expYear'; }
+  }
+  if (firstBad) { $('edGrid').querySelector('[data-path="' + firstBad + '"]').focus(); return false; }
+  return true;
+}
+
+function applyEditor() {
+  if (!edState || !validateEditor()) return;
+  const i = edState.idx;
+  const d = edState.draft;
+  // Neu hinzugefügte, leer gebliebene Websites wieder entfernen
+  if (d.login && Array.isArray(d.login.uris)) {
+    const origLen = (state.data[i].login && Array.isArray(state.data[i].login.uris)) ? state.data[i].login.uris.length : 0;
+    while (d.login.uris.length > origLen && isEmpty(d.login.uris[d.login.uris.length - 1])) d.login.uris.pop();
+  }
+  if (sameData(d, state.data[i])) state.edits.delete(i); else state.edits.set(i, d);
+  if (edState.hidden.size) state.hidden.set(i, new Set(edState.hidden)); else state.hidden.delete(i);
+  closeEditor();
+  afterEditChange();
+}
+
+function afterEditChange() {
+  renderEditSum();
+  renderPicklist();
+  update();
+}
+
+function renderEditSum() {
+  const n = state.data ? editedCount() : 0;
+  $('editSum').classList.toggle('hidden', n === 0);
+  $('editCount').textContent = n === 1 ? t('edit.count1') : t('edit.countN', { n });
 }
 
 /* ===== Sprache ===== */
@@ -1687,6 +2079,7 @@ function applyLanguage(lang) {
     renderStatus();
     renderIconPanel();
     renderPicklist();
+    renderEditSum();
     update();
   }
 }
@@ -1744,6 +2137,24 @@ $('btnPrint').addEventListener('click', () => window.print());
 $('btnClear').addEventListener('click', clearAll);
 $('btnHelp').addEventListener('click', () => $('help').showModal());
 $('btnHelpClose').addEventListener('click', () => $('help').close());
+$('btnEdApply').addEventListener('click', safe(applyEditor));
+$('btnEdCancel').addEventListener('click', closeEditor);
+$('btnEdClose').addEventListener('click', closeEditor);
+$('editor').addEventListener('close', () => { edState = null; });
+$('btnEdReset').addEventListener('click', safe(() => {
+  if (!edState) return;
+  state.edits.delete(edState.idx);
+  state.hidden.delete(edState.idx);
+  closeEditor();
+  afterEditChange();
+}));
+$('btnDiscardAll').addEventListener('click', safe(() => {
+  const n = editedCount();
+  if (!n || !confirm(t('edit.confirmDiscard', { n }))) return;
+  state.edits.clear();
+  state.hidden.clear();
+  afterEditChange();
+}));
 // Klick auf den abgedunkelten Hintergrund schließt die Hilfe
 $('help').addEventListener('click', e => { if (e.target === $('help')) $('help').close(); });
 
